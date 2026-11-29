@@ -1,4 +1,4 @@
-From ea7cf4f37617b4eed2194d279931b1627b933cab Mon Sep 17 00:00:00 2001
+From 3ccb9210a613bd7da95187b0c475b9082ea6e91e Mon Sep 17 00:00:00 2001
 From: 0c-ime-mod <mod@localhost>
 Date: Sat, 7 Nov 2026 11:49:59 +0800
 Subject: [PATCH] =?UTF-8?q?=E6=94=B9=E8=A3=9D=EF=BC=9A=E5=88=87=E6=8F=9B?=
@@ -13,7 +13,7 @@ Content-Transfer-Encoding: 8bit
 ---
  cmd/0c-server/cjk_latin_space_test.go     |   1 +
  cmd/0c-server/main.go                     |   4 +
- cmd/0c-update/main.go                     |   5 +
+ cmd/0c-update/main.go                     |   3 +
  core/engine/engine.go                     |   2 +
  core/session/mixed.go                     |   4 +
  core/session/mod_mixed.go                 |  51 ++++++++
@@ -37,7 +37,7 @@ Content-Transfer-Encoding: 8bit
  platforms/windows/tsf/src/lib.rs          |   1 +
  platforms/windows/tsf/src/modapps.rs      |  31 +++++
  platforms/windows/tsf/src/session.rs      |  16 +++
- 26 files changed, 645 insertions(+), 1 deletion(-)
+ 26 files changed, 643 insertions(+), 1 deletion(-)
  create mode 100644 core/session/mod_mixed.go
  create mode 100644 core/session/mod_mixed_test.go
  create mode 100644 core/session/mod_toggle.go
@@ -84,17 +84,15 @@ index 3d58c55..db978ae 100644
  	srv.Info["english_pack"] = eng.EnglishPack
  	if eng.EnglishPack == "" {
 diff --git a/cmd/0c-update/main.go b/cmd/0c-update/main.go
-index a29c562..a71a8fa 100644
+index a29c562..4c153f0 100644
 --- a/cmd/0c-update/main.go
 +++ b/cmd/0c-update/main.go
-@@ -109,6 +109,11 @@ func listSettings(w io.Writer, r settings.Report, path string) {
+@@ -109,6 +109,9 @@ func listSettings(w io.Writer, r settings.Report, path string) {
  		}
  	}
  	fuzzyConfig := s.FuzzyConfig()
 +	// 0c-ime-mod
-+	fmt.Fprintf(w, "%s=%s（切換中英時結束組字）
-+%s=%s（一律從英文開始的程式，以 | 分隔）
-+",
++	fmt.Fprintf(w, "%s=%s（切換中英時結束組字）\n%s=%s（一律從英文開始的程式，以 | 分隔）\n",
 +		settings.ModEndOnToggleItem, onOff(s.EndOnToggle()), settings.ModEnglishAppsItem, s.EnglishAppsJoined())
  	for _, p := range fuzzy.Pairs() {
  		fmt.Fprintf(w, "fuzzy-%s=%s（%s 模糊音：off 關閉；select 開候選時合併近音；auto 另在語境明顯支持近音時自動改字，實驗）\n", p.ID(), fuzzyConfig.Mode(p), p.Symbols())
