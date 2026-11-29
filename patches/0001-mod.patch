@@ -1,4 +1,4 @@
-From b294e260bbbb6de35ab2787aaf305793c37e8753 Mon Sep 17 00:00:00 2001
+From ea7cf4f37617b4eed2194d279931b1627b933cab Mon Sep 17 00:00:00 2001
 From: 0c-ime-mod <mod@localhost>
 Date: Sat, 7 Nov 2026 11:49:59 +0800
 Subject: [PATCH] =?UTF-8?q?=E6=94=B9=E8=A3=9D=EF=BC=9A=E5=88=87=E6=8F=9B?=
@@ -11,9 +11,9 @@ Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
 ---
- cmd/0c-server/cjk_latin_space_test.go     |   2 +-
+ cmd/0c-server/cjk_latin_space_test.go     |   1 +
  cmd/0c-server/main.go                     |   4 +
- cmd/0c-update/main.go                     |   3 +
+ cmd/0c-update/main.go                     |   5 +
  core/engine/engine.go                     |   2 +
  core/session/mixed.go                     |   4 +
  core/session/mod_mixed.go                 |  51 ++++++++
@@ -24,20 +24,20 @@ Content-Transfer-Encoding: 8bit
  internal/settings/mod.go                  | 137 ++++++++++++++++++++++
  internal/settings/mod_test.go             |  56 +++++++++
  internal/settings/settings.go             |   6 +
- internal/settings/settings_test.go        |   2 +-
- platforms/settings/build.rs               |   2 +-
+ internal/settings/settings_test.go        |   1 +
+ platforms/settings/build.rs               |   1 +
  platforms/settings/capabilities/main.json |   1 +
- platforms/settings/src/main.rs            |   4 +-
+ platforms/settings/src/main.rs            |   2 +
  platforms/settings/src/modapps.rs         |  57 +++++++++
  platforms/settings/src/updater.rs         |  11 +-
- platforms/settings/ui/app.js              |   4 +-
+ platforms/settings/ui/app.js              |   1 +
  platforms/settings/ui/index.html          |   2 +
  platforms/settings/ui/mod.css             |  15 +++
- platforms/settings/ui/mod.js              |  83 +++++++++++++
+ platforms/settings/ui/mod.js              |  89 ++++++++++++++
  platforms/windows/tsf/src/lib.rs          |   1 +
  platforms/windows/tsf/src/modapps.rs      |  31 +++++
  platforms/windows/tsf/src/session.rs      |  16 +++
- 26 files changed, 640 insertions(+), 6 deletions(-)
+ 26 files changed, 645 insertions(+), 1 deletion(-)
  create mode 100644 core/session/mod_mixed.go
  create mode 100644 core/session/mod_mixed_test.go
  create mode 100644 core/session/mod_toggle.go
@@ -50,20 +50,19 @@ Content-Transfer-Encoding: 8bit
  create mode 100644 platforms/windows/tsf/src/modapps.rs
 
 diff --git a/cmd/0c-server/cjk_latin_space_test.go b/cmd/0c-server/cjk_latin_space_test.go
-index 4e9295a..6263d2c 100644
+index ec6c396..888e98c 100644
 --- a/cmd/0c-server/cjk_latin_space_test.go
 +++ b/cmd/0c-server/cjk_latin_space_test.go
-@@ -24,7 +24,7 @@ func TestCJKLatinSpaceSettingInServer(t *testing.T) {
- 	for _, tc := range []struct {
- 		file map[string]any
- 		on   bool
--	}{{map[string]any{"selection": "statistical"}, false}, {map[string]any{"selection": "statistical", "cjk_latin_space": true}, true}} {
-+	}{{map[string]any{"selection": "statistical", "end_composition_on_toggle": false}, false}, {map[string]any{"selection": "statistical", "cjk_latin_space": true, "end_composition_on_toggle": false}, true}} { // 0c-ime-mod：這裡測官方「切換後組字區還開著」，關掉改裝的切換結束組字
+@@ -34,6 +34,7 @@ func TestCJKLatinSpaceSettingInServer(t *testing.T) {
+ 		{map[string]any{"selection": "statistical", "cjk_latin_space": true, "cjk_digit_space": true}, true, true, "我 OK 我 2"},
+ 		{map[string]any{"selection": "statistical", "cjk_latin_space": false, "cjk_digit_space": true}, false, false, "我OK我2"},
+ 	} {
++		tc.file["end_composition_on_toggle"] = false // 0c-ime-mod：這裡測官方「切換後組字區還開著」，關掉改裝的切換結束組字
  		b, _ := json.Marshal(tc.file)
  		if err := os.WriteFile(filepath.Join(dir, settings.FileName), b, 0600); err != nil {
  			t.Fatal(err)
 diff --git a/cmd/0c-server/main.go b/cmd/0c-server/main.go
-index 532a275..db495bf 100644
+index 3d58c55..db978ae 100644
 --- a/cmd/0c-server/main.go
 +++ b/cmd/0c-server/main.go
 @@ -153,6 +153,7 @@ func serve() string {
@@ -74,7 +73,7 @@ index 532a275..db495bf 100644
  	eng.CandidateBeforeCursor = config.CandidateCursor == "before"
  	eng.EmojiShortcut = config.EmojiShortcut
  	eng.EmojiEqualsFirst = config.EmojiEqualsFirst
-@@ -505,6 +506,9 @@ func serve() string {
+@@ -509,6 +510,9 @@ func serve() string {
  	if punctuationSource != "" {
  		srv.Info["punctuation_source"] = punctuationSource
  	}
@@ -85,33 +84,35 @@ index 532a275..db495bf 100644
  	srv.Info["english_pack"] = eng.EnglishPack
  	if eng.EnglishPack == "" {
 diff --git a/cmd/0c-update/main.go b/cmd/0c-update/main.go
-index 7e1e214..385ae2b 100644
+index a29c562..a71a8fa 100644
 --- a/cmd/0c-update/main.go
 +++ b/cmd/0c-update/main.go
-@@ -111,6 +111,9 @@ func listSettings(w io.Writer, r settings.Report, path string) {
+@@ -109,6 +109,11 @@ func listSettings(w io.Writer, r settings.Report, path string) {
+ 		}
+ 	}
+ 	fuzzyConfig := s.FuzzyConfig()
++	// 0c-ime-mod
++	fmt.Fprintf(w, "%s=%s（切換中英時結束組字）
++%s=%s（一律從英文開始的程式，以 | 分隔）
++",
++		settings.ModEndOnToggleItem, onOff(s.EndOnToggle()), settings.ModEnglishAppsItem, s.EnglishAppsJoined())
  	for _, p := range fuzzy.Pairs() {
  		fmt.Fprintf(w, "fuzzy-%s=%s（%s 模糊音：off 關閉；select 開候選時合併近音；auto 另在語境明顯支持近音時自動改字，實驗）\n", p.ID(), fuzzyConfig.Mode(p), p.Symbols())
  	}
-+	// 0c-ime-mod
-+	fmt.Fprintf(w, "%s=%s（切換中英時結束組字）\n%s=%s（一律從英文開始的程式，以 | 分隔）\n",
-+		settings.ModEndOnToggleItem, onOff(s.EndOnToggle()), settings.ModEnglishAppsItem, s.EnglishAppsJoined())
- }
- 
- func isJSONFlag(arg string) bool { return arg == "-json" || arg == "--json" }
 diff --git a/core/engine/engine.go b/core/engine/engine.go
-index e8e171d..5a91757 100644
+index 0d29e14..d771490 100644
 --- a/core/engine/engine.go
 +++ b/core/engine/engine.go
-@@ -51,6 +51,7 @@ type Engine struct {
- 	MixedWithToneless     bool              // 聲調選填與混打共存（手機）：注音鍵走聲調選填，實體按鍵走混打。
+@@ -53,6 +53,7 @@ type Engine struct {
+ 	EnglishContext        bool              // 字面英文詞後面的中文以那個英文詞為前詞（APP#33，手機）；零值照舊從句首算。
  	NineSegment           bool              // 注音九宮格「自動切字」（手機，預設關）：九宮格的鍵不必按聲調鍵，由核心切音節。
  	EnglishAutocomplete   bool
 +	EndOnToggle           bool                // 0c-ime-mod：切換中英時結束組字
  	MixedInput            bool                // opt-in bilingual keys; disabled preserves legacy behavior.
  	English               *english.Dictionary // nil uses the authored prototype vocabulary.
  	EnglishPack           string              // host-supplied pack version for diagnostics; empty means prototype.
-@@ -171,6 +172,7 @@ func (e *Engine) OpenSession() uint64 {
- 	e.sessions[e.next].MixedWithToneless = e.MixedWithToneless
+@@ -175,6 +176,7 @@ func (e *Engine) OpenSession() uint64 {
+ 	e.sessions[e.next].EnglishContext = e.EnglishContext
  	e.sessions[e.next].NineSegment = e.NineSegment
  	e.sessions[e.next].EnglishAutocomplete = e.EnglishAutocomplete
 +	e.sessions[e.next].EndOnToggle = e.EndOnToggle // 0c-ime-mod
@@ -119,10 +120,10 @@ index e8e171d..5a91757 100644
  	e.sessions[e.next].EmojiShortcut = e.EmojiShortcut
  	e.sessions[e.next].EmojiEqualsFirst = e.EmojiEqualsFirst
 diff --git a/core/session/mixed.go b/core/session/mixed.go
-index f1329f9..d1f06b9 100644
+index 23e3d1f..e9399b6 100644
 --- a/core/session/mixed.go
 +++ b/core/session/mixed.go
-@@ -665,6 +665,10 @@ func (s *Session) mixedBoundary(raw, key string, tone rune) (int, zhuyin.Syllabl
+@@ -666,6 +666,10 @@ func (s *Session) mixedBoundary(raw, key string, tone rune) (int, zhuyin.Syllabl
  	if best > 0 {
  		return best, bestSyl, true
  	}
@@ -355,7 +356,7 @@ index 0000000..49d42f0
 +	}
 +}
 diff --git a/core/session/session.go b/core/session/session.go
-index ebb0a69..ed57f9a 100644
+index 7317a75..644cc4f 100644
 --- a/core/session/session.go
 +++ b/core/session/session.go
 @@ -128,6 +128,7 @@ type Session struct {
@@ -365,8 +366,8 @@ index ebb0a69..ed57f9a 100644
 +	EndOnToggle           bool // 0c-ime-mod：切換中英時結束組字（mod_toggle.go）
  	MixedInput            bool
  	English               *english.Dictionary
- 	EmojiShortcut         string
-@@ -538,6 +539,11 @@ func (s *Session) Handle(r proto.Request) proto.Snapshot {
+ 	EnglishContext        bool // 由宿主設定（APP#33，手機）：字面英文詞後面的中文不從句首算（english_context.go）；零值照舊
+@@ -553,6 +554,11 @@ func (s *Session) Handle(r proto.Request) proto.Snapshot {
  		}
  		// 使用者自己切換或外殼設定模式之後，關掉 Caps Lock 不再改變模式（#173）。
  		s.capsEnglish = false
@@ -380,7 +381,7 @@ index ebb0a69..ed57f9a 100644
  		handled, commit = s.capsLockChanged(r.On)
 diff --git a/internal/settings/mod.go b/internal/settings/mod.go
 new file mode 100644
-index 0000000..18a4e9c
+index 0000000..628ee94
 --- /dev/null
 +++ b/internal/settings/mod.go
 @@ -0,0 +1,137 @@
@@ -481,10 +482,10 @@ index 0000000..18a4e9c
 +
 +func modSpecs() []spec {
 +	return []spec{
-+		{ModEndOnToggleItem, "切換中英時結束組字", "切換時關掉懸浮視窗，之後按鍵直接給程式", "on", []string{"on", "off"},
++		{ModEndOnToggleItem, "切換中英時結束組字", "切換時關掉懸浮視窗，之後按鍵直接給程式。", "on", []string{"on", "off"},
 +			func(s Settings) string { return onOff(s.EndOnToggle()) }},
 +		// 值是以 | 分隔的執行檔名稱；設定程式另外畫成清單。
-+		{ModEnglishAppsItem, "一律從英文開始的程式", "這些程式一開就是英文，打中文再按 Shift", "", []string{""},
++		{ModEnglishAppsItem, "一律從英文開始的程式", "這些程式一開就是英文，打中文再按 Shift。", "", []string{""},
 +			func(s Settings) string { return strings.Join(s.EnglishApps(), "|") }},
 +	}
 +}
@@ -584,19 +585,19 @@ index 0000000..69c2638
 +	}
 +}
 diff --git a/internal/settings/settings.go b/internal/settings/settings.go
-index e1a4fe4..bb346b3 100644
+index d90496c..4958431 100644
 --- a/internal/settings/settings.go
 +++ b/internal/settings/settings.go
-@@ -567,6 +567,8 @@ func (s Settings) notes() []string {
+@@ -573,6 +573,8 @@ func (s Settings) notes() []string {
+ 	var kept map[string]json.RawMessage
  	if s.extra != "" {
  		_ = json.Unmarshal([]byte(s.extra), &kept)
++		delete(kept, modEndOnToggleKey) // 0c-ime-mod：改裝的設定存在保留欄位，不是「不認得」
++		delete(kept, modEnglishAppsKey)
  	}
-+	delete(kept, modEndOnToggleKey) // 0c-ime-mod：改裝的設定存在保留欄位，不是「不認得」
-+	delete(kept, modEnglishAppsKey)
- 	for _, key := range []string{"selection", "punctuation", "document_context", "mixed_input", "english_autocomplete", "left_shift", "esc_clear", "space_selects", "candidate_cursor", "advance_after_select", "candidate_layout", "emoji_shortcut", "emoji_equals_first", "keyboard_layout", "selection_keys", "toggle_key", "shift_tap_ms", "mode_memory", "start_mode", "output_simplified", "simplified_hotkey", "ctrl_punctuation", "shift_symbol_halfwidth", "all_symbols_halfwidth", "cjk_latin_space", "zhuyin_error_hint", "personal_learning", "caps_lock_english", "toneless"} {
+ 	for _, key := range []string{"selection", "punctuation", "document_context", "mixed_input", "english_autocomplete", "left_shift", "esc_clear", "space_selects", "candidate_cursor", "advance_after_select", "candidate_layout", "emoji_shortcut", "emoji_equals_first", "keyboard_layout", "selection_keys", "toggle_key", "shift_tap_ms", "mode_memory", "start_mode", "output_simplified", "simplified_hotkey", "ctrl_punctuation", "shift_symbol_halfwidth", "all_symbols_halfwidth", "cjk_latin_space", "cjk_digit_space", "zhuyin_error_hint", "personal_learning", "caps_lock_english", "toneless"} {
  		if raw, ok := kept[key]; ok {
- 			out = append(out, fmt.Sprintf("%s：本版不認得 %s，暫用預設值，存檔時保留原值", strings.ReplaceAll(key, "_", "-"), raw))
-@@ -1002,6 +1004,7 @@ func specs() []spec {
+@@ -1027,6 +1029,7 @@ func specs() []spec {
  		r := r
  		out = append(out, spec{r.key, r.label, r.description, r.get(inputstyleDefaultRules()), r.values, func(s Settings) string { return r.get(s.ProfileRules()) }})
  	}
@@ -604,7 +605,7 @@ index e1a4fe4..bb346b3 100644
  	return out
  }
  
-@@ -1263,6 +1266,9 @@ func (s *Settings) set(key, value string) error {
+@@ -1335,6 +1338,9 @@ func (s *Settings) set(key, value string) error {
  	if s.profileLocked(key) {
  		return &SetError{Code: "locked_by_profile", Key: key, Msg: "此項由選用的輸入習慣固定；請先複製成自訂"}
  	}
@@ -615,45 +616,42 @@ index e1a4fe4..bb346b3 100644
  	if !ok {
  		names := make([]string, 0, len(specs()))
 diff --git a/internal/settings/settings_test.go b/internal/settings/settings_test.go
-index 60e0ee2..6935fe2 100644
+index 9cada54..bcb1c2e 100644
 --- a/internal/settings/settings_test.go
 +++ b/internal/settings/settings_test.go
-@@ -410,7 +410,7 @@ func TestCorruptFileIsReportedAndCanBeQuarantined(t *testing.T) {
- func TestItemsListEveryKeyWithCurrentValue(t *testing.T) {
- 	s := Default()
- 	items := s.Items()
--	want := 26 + len(fuzzy.Pairs()) + len(ruleSpecs()) // 含 simplified-hotkey（#192）、toneless（#150）、shift-symbol-halfwidth（#258）、cjk-latin-space（#273）、zhuyin-error-hint（#300）、shift-tap-ms（#319）、personal-learning（#297）
-+	want := 26 + len(fuzzy.Pairs()) + len(ruleSpecs()) + len(modSpecs()) // 含 simplified-hotkey（#192）、toneless（#150）、shift-symbol-halfwidth（#258）、cjk-latin-space（#273）、zhuyin-error-hint（#300）、shift-tap-ms（#319）、personal-learning（#297）；0c-ime-mod
+@@ -414,6 +414,7 @@ func TestItemsListEveryKeyWithCurrentValue(t *testing.T) {
  	if CapsLockEnglishSetting(runtime.GOOS) {
  		want++ // caps-lock-english（#173）只有 Windows、Linux
  	}
++	want += len(modSpecs()) // 0c-ime-mod
+ 	if len(items) != want || items[0].Key != "selection" {
+ 		t.Fatalf("項目數量或順序不對：%+v", items)
+ 	}
 diff --git a/platforms/settings/build.rs b/platforms/settings/build.rs
-index db9528b..8ecb2e8 100644
+index db9528b..3f71373 100644
 --- a/platforms/settings/build.rs
 +++ b/platforms/settings/build.rs
-@@ -1,7 +1,7 @@
+@@ -1,5 +1,6 @@
  // 只有下列指令能從前端呼叫；其他（含 shell、檔案系統）一律不存在。
  const COMMANDS: &[&str] = &["app_info", "get_status", "get_settings", "set_settings", "check_update", "download_update", "install_update", "export_summary",
++    "list_window_apps", // 0c-ime-mod
      "profile_command", "vocab_request", "export_vocab", "api_command", "vocab_watch", "vocab_unwatch", "models_command", "open_url", "personal_command",
--    "set_update_mode"];
-+    "set_update_mode", "list_window_apps" /* 0c-ime-mod */];
+     "set_update_mode"];
  
- fn main() {
-     tauri_build::try_build(
 diff --git a/platforms/settings/capabilities/main.json b/platforms/settings/capabilities/main.json
-index 53466b0..19b26ff 100644
+index 53466b0..445ee28 100644
 --- a/platforms/settings/capabilities/main.json
 +++ b/platforms/settings/capabilities/main.json
-@@ -22,6 +22,7 @@
-     "allow-open-url",
-     "allow-personal-command",
-     "allow-set-update-mode",
+@@ -4,6 +4,7 @@
+   "description": "設定視窗只能呼叫下列自訂指令與監聽事件；沒有 shell、檔案系統或其他外掛的權限。",
+   "windows": ["main-*"],
+   "permissions": [
 +    "allow-list-window-apps",
-     "core:event:allow-listen",
-     "core:event:allow-unlisten"
-   ]
+     "allow-app-info",
+     "allow-get-status",
+     "allow-get-settings",
 diff --git a/platforms/settings/src/main.rs b/platforms/settings/src/main.rs
-index 4511d46..3ec43eb 100644
+index 411e82c..313a1b6 100644
 --- a/platforms/settings/src/main.rs
 +++ b/platforms/settings/src/main.rs
 @@ -4,6 +4,7 @@
@@ -664,16 +662,14 @@ index 4511d46..3ec43eb 100644
  mod updater;
  mod watch;
  
-@@ -339,7 +340,8 @@ fn main() {
+@@ -338,6 +339,7 @@ fn main() {
+         }))
+         .manage(watch::Watcher::default())
          .invoke_handler(tauri::generate_handler![
++            modapps::list_window_apps, // 0c-ime-mod
              app_info, get_status, get_settings, set_settings, check_update, download_update, install_update, export_summary,
              profile_command, vocab_request, export_vocab, api_command, vocab_watch, vocab_unwatch, models_command, open_url,
--            personal_command, set_update_mode
-+            personal_command, set_update_mode,
-+            modapps::list_window_apps // 0c-ime-mod
-         ])
-         .setup(move |app| {
-             open_window(app.handle(), page)?;
+             personal_command, set_update_mode
 diff --git a/platforms/settings/src/modapps.rs b/platforms/settings/src/modapps.rs
 new file mode 100644
 index 0000000..9623d5a
@@ -738,7 +734,7 @@ index 0000000..9623d5a
 +    }
 +}
 diff --git a/platforms/settings/src/updater.rs b/platforms/settings/src/updater.rs
-index 37d5a31..b132208 100644
+index 7c9191d..bc7eecd 100644
 --- a/platforms/settings/src/updater.rs
 +++ b/platforms/settings/src/updater.rs
 @@ -105,6 +105,15 @@ fn valid_value(value: &str) -> bool {
@@ -767,20 +763,10 @@ index 37d5a31..b132208 100644
          }
      }
 diff --git a/platforms/settings/ui/app.js b/platforms/settings/ui/app.js
-index a734488..8490644 100644
+index 769a1b0..1f87cc5 100644
 --- a/platforms/settings/ui/app.js
 +++ b/platforms/settings/ui/app.js
-@@ -572,7 +572,8 @@
-     const emoji = items.find((item) => item.key === 'emoji-shortcut');
-     const equalsFirst = items.find((item) => item.key === 'emoji-equals-first');
-     const order = (item) => (spec.keys.includes(item.key) ? spec.keys.indexOf(item.key) : spec.keys.length);
--    const mine = items.filter((item) => pageOfKey(item.key) === name && !item.key.startsWith('fuzzy-') && !(emoji && item === equalsFirst))
-+    const mine = items.filter((item) => pageOfKey(item.key) === name && !item.key.startsWith('fuzzy-') && !(emoji && item === equalsFirst) &&
-+      !(window.ZcMod && window.ZcMod.keys.includes(item.key))) // 0c-ime-mod：改裝的兩項另外畫
-       .map((item, i) => [order(item), i, item]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , item]) => item);
-     const rows = mine.map((item) => {
-       const parent = itemRow(item, locked ||
-@@ -583,6 +584,7 @@
+@@ -639,6 +639,7 @@
        return h('div', { class: 'setting-group', role: 'group', 'aria-labelledby': 'label-' + item.key }, parent, child);
      });
      if (rows.length) root.append(h('div', { class: 'card' }, ...rows));
@@ -789,25 +775,18 @@ index a734488..8490644 100644
      if (fuzzy.length) {
        const enabled = fuzzy.some((item) => item.value !== 'off');
 diff --git a/platforms/settings/ui/index.html b/platforms/settings/ui/index.html
-index 8e8e99e..cef9f2d 100644
+index 7bc9f43..22d33fc 100644
 --- a/platforms/settings/ui/index.html
 +++ b/platforms/settings/ui/index.html
-@@ -5,6 +5,7 @@
+@@ -5,6 +5,8 @@
  <meta name="viewport" content="width=device-width, initial-scale=1">
  <title>靈犀注音設定</title>
  <link rel="stylesheet" href="app.css">
 +<link rel="stylesheet" href="mod.css">
++<script src="mod.js"></script>
  </head>
  <body>
  <div class="app">
-@@ -44,6 +45,7 @@
- <script src="models.js"></script>
- <script src="personal-reset.js"></script>
- <script src="input-styles.js"></script>
-+<script src="mod.js"></script>
- <script src="app.js"></script>
- </body>
- </html>
 diff --git a/platforms/settings/ui/mod.css b/platforms/settings/ui/mod.css
 new file mode 100644
 index 0000000..9493ad4
@@ -831,10 +810,10 @@ index 0000000..9493ad4
 +.mod-pick .desc { color: var(--muted); font-size: 12px; }
 diff --git a/platforms/settings/ui/mod.js b/platforms/settings/ui/mod.js
 new file mode 100644
-index 0000000..be45385
+index 0000000..3b25cbb
 --- /dev/null
 +++ b/platforms/settings/ui/mod.js
-@@ -0,0 +1,83 @@
+@@ -0,0 +1,89 @@
 +// 0c-ime-mod：輸入設定頁的「中英切換（改裝）」卡片——切換時結束組字、一律從英文開始的程式。
 +// app.js 只呼叫 ZcMod.keys 與 ZcMod.render；其他都在這裡，官方更新時比較不會衝突。
 +(function () {
@@ -852,8 +831,14 @@ index 0000000..be45385
 +    const endItem = items.find((item) => item.key === KEYS[0]);
 +    const appsItem = items.find((item) => item.key === KEYS[1]);
 +    if (!endItem && !appsItem) return;
++    // 官方的頁面也會畫這兩項（0.2.16 起 itemsOnPage 不經過改裝），先拿掉再畫改裝自己的卡片。
++    for (const key of KEYS) {
++      const label = root.querySelector('[id="label-' + key + '"]');
++      const official = label && label.closest('.row');
++      if (official) official.remove();
++    }
 +    const card = h('div', { class: 'card' });
-+    if (endItem) card.append(itemRow(endItem, locked));
++    if (endItem) card.append(itemRow(Object.assign({}, endItem, { help_url: null }), locked)); // 官網說明頁沒有改裝的設定
 +    if (appsItem) card.append(appsBlock(appsItem));
 +    root.append(h('h2', {}, '中英切換（改裝）'), card);
 +
