@@ -1,4 +1,4 @@
-From 3ccb9210a613bd7da95187b0c475b9082ea6e91e Mon Sep 17 00:00:00 2001
+From 855ef06c640ce8a9483800cf60d5b7f51f42314c Mon Sep 17 00:00:00 2001
 From: 0c-ime-mod <mod@localhost>
 Date: Sat, 7 Nov 2026 11:49:59 +0800
 Subject: [PATCH] =?UTF-8?q?=E6=94=B9=E8=A3=9D=EF=BC=9A=E5=88=87=E6=8F=9B?=
@@ -62,10 +62,10 @@ index ec6c396..888e98c 100644
  		if err := os.WriteFile(filepath.Join(dir, settings.FileName), b, 0600); err != nil {
  			t.Fatal(err)
 diff --git a/cmd/0c-server/main.go b/cmd/0c-server/main.go
-index 3d58c55..db978ae 100644
+index 276dff5..357603d 100644
 --- a/cmd/0c-server/main.go
 +++ b/cmd/0c-server/main.go
-@@ -153,6 +153,7 @@ func serve() string {
+@@ -158,6 +158,7 @@ func serve() string {
  	eng.MixedInput = config.MixedInput
  	eng.Toneless = config.EffectiveToneless() // #150：開啟時 session 停用混打的自動判斷；health 的 mixed_input 照設定檔回報。所有符號鍵打半形時暫停（#282）
  	eng.EnglishAutocomplete = config.EnglishAutocomplete
@@ -73,7 +73,7 @@ index 3d58c55..db978ae 100644
  	eng.CandidateBeforeCursor = config.CandidateCursor == "before"
  	eng.EmojiShortcut = config.EmojiShortcut
  	eng.EmojiEqualsFirst = config.EmojiEqualsFirst
-@@ -509,6 +510,9 @@ func serve() string {
+@@ -526,6 +527,9 @@ func serve() string {
  	if punctuationSource != "" {
  		srv.Info["punctuation_source"] = punctuationSource
  	}
@@ -84,10 +84,10 @@ index 3d58c55..db978ae 100644
  	srv.Info["english_pack"] = eng.EnglishPack
  	if eng.EnglishPack == "" {
 diff --git a/cmd/0c-update/main.go b/cmd/0c-update/main.go
-index a29c562..4c153f0 100644
+index 2b34fcb..b8a8665 100644
 --- a/cmd/0c-update/main.go
 +++ b/cmd/0c-update/main.go
-@@ -109,6 +109,9 @@ func listSettings(w io.Writer, r settings.Report, path string) {
+@@ -115,6 +115,9 @@ func listSettings(w io.Writer, r settings.Report, path string) {
  		}
  	}
  	fuzzyConfig := s.FuzzyConfig()
@@ -354,7 +354,7 @@ index 0000000..49d42f0
 +	}
 +}
 diff --git a/core/session/session.go b/core/session/session.go
-index 7317a75..644cc4f 100644
+index a550238..74473f4 100644
 --- a/core/session/session.go
 +++ b/core/session/session.go
 @@ -128,6 +128,7 @@ type Session struct {
@@ -583,19 +583,19 @@ index 0000000..69c2638
 +	}
 +}
 diff --git a/internal/settings/settings.go b/internal/settings/settings.go
-index d90496c..4958431 100644
+index df307f2..417e286 100644
 --- a/internal/settings/settings.go
 +++ b/internal/settings/settings.go
-@@ -573,6 +573,8 @@ func (s Settings) notes() []string {
+@@ -582,6 +582,8 @@ func (s Settings) notes() []string {
  	var kept map[string]json.RawMessage
  	if s.extra != "" {
  		_ = json.Unmarshal([]byte(s.extra), &kept)
 +		delete(kept, modEndOnToggleKey) // 0c-ime-mod：改裝的設定存在保留欄位，不是「不認得」
 +		delete(kept, modEnglishAppsKey)
  	}
- 	for _, key := range []string{"selection", "punctuation", "document_context", "mixed_input", "english_autocomplete", "left_shift", "esc_clear", "space_selects", "candidate_cursor", "advance_after_select", "candidate_layout", "emoji_shortcut", "emoji_equals_first", "keyboard_layout", "selection_keys", "toggle_key", "shift_tap_ms", "mode_memory", "start_mode", "output_simplified", "simplified_hotkey", "ctrl_punctuation", "shift_symbol_halfwidth", "all_symbols_halfwidth", "cjk_latin_space", "cjk_digit_space", "zhuyin_error_hint", "personal_learning", "caps_lock_english", "toneless"} {
+ 	for _, key := range []string{"selection", "punctuation", "document_context", "mixed_input", "english_autocomplete", "left_shift", "esc_clear", "space_selects", "candidate_cursor", "advance_after_select", "candidate_layout", "candidate_size", "emoji_shortcut", "emoji_equals_first", "keyboard_layout", "selection_keys", "toggle_key", "shift_tap_ms", "mode_memory", "start_mode", "output_simplified", "simplified_hotkey", "ctrl_punctuation", "shift_symbol_halfwidth", "all_symbols_halfwidth", "cjk_latin_space", "cjk_digit_space", "zhuyin_error_hint", "personal_learning", "caps_lock_english", "mode_switch_hint", "toneless"} {
  		if raw, ok := kept[key]; ok {
-@@ -1027,6 +1029,7 @@ func specs() []spec {
+@@ -1051,6 +1053,7 @@ func specsOn(goos string) []spec {
  		r := r
  		out = append(out, spec{r.key, r.label, r.description, r.get(inputstyleDefaultRules()), r.values, func(s Settings) string { return r.get(s.ProfileRules()) }})
  	}
@@ -603,7 +603,7 @@ index d90496c..4958431 100644
  	return out
  }
  
-@@ -1335,6 +1338,9 @@ func (s *Settings) set(key, value string) error {
+@@ -1399,6 +1402,9 @@ func (s *Settings) set(key, value string) error {
  	if s.profileLocked(key) {
  		return &SetError{Code: "locked_by_profile", Key: key, Msg: "此項由選用的輸入習慣固定；請先複製成自訂"}
  	}
@@ -614,16 +614,16 @@ index d90496c..4958431 100644
  	if !ok {
  		names := make([]string, 0, len(specs()))
 diff --git a/internal/settings/settings_test.go b/internal/settings/settings_test.go
-index 9cada54..bcb1c2e 100644
+index 8ffa32e..9d69e4c 100644
 --- a/internal/settings/settings_test.go
 +++ b/internal/settings/settings_test.go
-@@ -414,6 +414,7 @@ func TestItemsListEveryKeyWithCurrentValue(t *testing.T) {
+@@ -411,6 +411,7 @@ func TestItemsListEveryKeyWithCurrentValue(t *testing.T) {
+ 	s := Default()
+ 	items := s.Items()
+ 	want := 26 + len(fuzzy.Pairs()) + len(ruleSpecs()) // 含 simplified-hotkey（#192）、toneless（#150）、shift-symbol-halfwidth（#258）、cjk-latin-space（#273；#365 擴成三選一，沒有多一項）、zhuyin-error-hint（#300）、shift-tap-ms（#319）、personal-learning（#297）
++	want += len(modSpecs()) // 0c-ime-mod
  	if CapsLockEnglishSetting(runtime.GOOS) {
  		want++ // caps-lock-english（#173）只有 Windows、Linux
- 	}
-+	want += len(modSpecs()) // 0c-ime-mod
- 	if len(items) != want || items[0].Key != "selection" {
- 		t.Fatalf("項目數量或順序不對：%+v", items)
  	}
 diff --git a/platforms/settings/build.rs b/platforms/settings/build.rs
 index db9528b..3f71373 100644
@@ -761,10 +761,10 @@ index 7c9191d..bc7eecd 100644
          }
      }
 diff --git a/platforms/settings/ui/app.js b/platforms/settings/ui/app.js
-index 769a1b0..1f87cc5 100644
+index 36c7060..23b6e25 100644
 --- a/platforms/settings/ui/app.js
 +++ b/platforms/settings/ui/app.js
-@@ -639,6 +639,7 @@
+@@ -640,6 +640,7 @@
        return h('div', { class: 'setting-group', role: 'group', 'aria-labelledby': 'label-' + item.key }, parent, child);
      });
      if (rows.length) root.append(h('div', { class: 'card' }, ...rows));
@@ -902,12 +902,12 @@ index 0000000..3b25cbb
 +  window.ZcMod = { keys: KEYS, render };
 +})();
 diff --git a/platforms/windows/tsf/src/lib.rs b/platforms/windows/tsf/src/lib.rs
-index 420ac82..70f99df 100644
+index 45a0806..3186762 100644
 --- a/platforms/windows/tsf/src/lib.rs
 +++ b/platforms/windows/tsf/src/lib.rs
-@@ -32,6 +32,7 @@ mod msctf;
- mod privacy;
+@@ -33,6 +33,7 @@ mod privacy;
  mod register;
+ mod replaced;
  mod service;
 +mod modapps; // 0c-ime-mod
  mod session;
@@ -951,27 +951,27 @@ index 0000000..e90c770
 +    }
 +}
 diff --git a/platforms/windows/tsf/src/session.rs b/platforms/windows/tsf/src/session.rs
-index f1bbd6e..5d99704 100644
+index 8abb1e0..d733d5f 100644
 --- a/platforms/windows/tsf/src/session.rs
 +++ b/platforms/windows/tsf/src/session.rs
-@@ -164,6 +164,8 @@ pub struct Session {
-     // 舊連線跟著斷，所以同一代、連線還在時沿用，不每按一個鍵就問一次 health（同 caps_generation）。
-     idle_info: Option<Value>,
-     idle_generation: u32,
+@@ -154,6 +154,8 @@ pub struct Session {
+     // 最近一次快照的 caps_english（#173），換欄位清掉 english_state 後仍保留：重開 session 還原模式時，
+     // Caps Lock 帶來的英文以 caps_lock 還原（關掉 Caps Lock 才回得到注音），不當成使用者切的英文。
+     caps_english: bool,
 +    /// 0c-ime-mod：這個程式在「一律從英文開始的程式」清單裡（modapps.rs）。
 +    english_app: bool,
- }
- 
- /// 重開 session（引擎重啟、斷線）時要不要送「設定模式」還原外殼記得的模式（#160）。新 session 從開始時的模式起：
-@@ -238,6 +240,7 @@ impl Session {
-             simplified_at: None,
-             idle_info: None,
-             idle_generation: 0,
+     // 「輸出簡體字」（#169）：引擎能即時切換（health／open 的 output_simplified_live），以及引擎目前的值
+     // （health／open 的 output_simplified、之後每個快照的 output_simplified）。輸入指示器的「简」與選單打勾看這兩項；
+     // 跟著 session 物件（這個程式的 TSF 執行緒），換欄位也沿用。
+@@ -237,6 +239,7 @@ impl Session {
+             caps_lock_english: false,
+             caps_generation: 0,
+             caps_english: false,
 +            english_app: false,
-         }
-     }
- 
-@@ -320,6 +323,12 @@ impl Session {
+             simplified_live: false,
+             simplified: false,
+             simplified_at: None,
+@@ -337,6 +340,12 @@ impl Session {
              self.english = english;
              self.caps_english = false; // 模式照引擎的（共用模式或開始時的）；Caps Lock 由下一個按鍵重新同步（#173）
          }
@@ -984,9 +984,9 @@ index f1bbd6e..5d99704 100644
          before != self.english || simplified
      }
  
-@@ -497,6 +506,13 @@ impl Session {
-         self.caps_lock_english = reply["info"]["caps_lock_english"] == "true";
+@@ -515,6 +524,13 @@ impl Session {
          self.caps_generation = self.generation;
+         self.candidate_font_size = parse_font_size(reply["info"]["candidate_font_size"].as_str());
          self.learn_simplified(&reply["info"]);
 +        // 0c-ime-mod：清單裡的程式從英文開始。還不知道這個程式的模式時當成已知的英文，
 +        // 下面的 restore_requests 就會請引擎把新 session 切到英文。
