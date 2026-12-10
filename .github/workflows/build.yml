@@ -114,7 +114,16 @@ jobs:
           python-version: "3.12"
       - name: 測試改動到的部分
         working-directory: src
-        run: go test ./core/session/ ./core/engine/ ./internal/settings/ ./cmd/0c-update/ ./cmd/0c-server/
+        run: |
+          set -o pipefail
+          go test ./core/session/ ./core/engine/ ./internal/settings/ ./cmd/0c-update/ ./cmd/0c-server/ 2>&1 | tee ../test.log
+      - name: 整理測試錯誤訊息
+        if: failure()
+        run: |
+          if [ -f test.log ]; then
+            body=$(tail -n 80 test.log | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\r//g;s/\n/%0A/g')
+            echo "::error title=go test::$body"
+          fi
       - name: 下載字典
         working-directory: src
         run: python3 scripts/fetch_assets.py --release "$TAG" --no-models
