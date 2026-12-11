@@ -1,4 +1,4 @@
-From f6eff5a108eb8ee949658eefcc211b096e2e03ab Mon Sep 17 00:00:00 2001
+From be107ce35dfc2a84de105080c9b26da25b5f33f4 Mon Sep 17 00:00:00 2001
 From: 0c-ime-mod <mod@localhost>
 Date: Thu, 10 Dec 2026 21:49:35 +0800
 Subject: [PATCH] =?UTF-8?q?=E6=94=B9=E8=A3=9D=EF=BC=9A=E5=88=87=E6=8F=9B?=
@@ -13,18 +13,18 @@ Content-Transfer-Encoding: 8bit
 
 ---
  cmd/0c-server/cjk_latin_space_test.go     |   1 +
- cmd/0c-server/main.go                     |   4 +
- cmd/0c-update/main.go                     |   3 +
- core/engine/engine.go                     |   2 +
- core/session/mixed.go                     |  21 +
- core/session/mod_mixed.go                 | 442 ++++++++++++++++++++++
- core/session/mod_mixed_test.go            | 268 +++++++++++++
+ cmd/0c-server/main.go                     |   6 +
+ cmd/0c-update/main.go                     |   5 +
+ core/engine/engine.go                     |   4 +
+ core/session/mixed.go                     |  24 ++
+ core/session/mod_mixed.go                 | 465 ++++++++++++++++++++++
+ core/session/mod_mixed_test.go            | 345 ++++++++++++++++
  core/session/mod_toggle.go                |  23 ++
  core/session/mod_toggle_test.go           |  84 ++++
- core/session/session.go                   |  12 +
- internal/settings/mod.go                  | 137 +++++++
- internal/settings/mod_test.go             |  56 +++
- internal/settings/settings.go             |   6 +
+ core/session/session.go                   |  13 +
+ internal/settings/mod.go                  | 159 ++++++++
+ internal/settings/mod_test.go             |  62 +++
+ internal/settings/settings.go             |   7 +
  internal/settings/settings_test.go        |   1 +
  platforms/settings/build.rs               |   1 +
  platforms/settings/capabilities/main.json |   1 +
@@ -34,11 +34,11 @@ Content-Transfer-Encoding: 8bit
  platforms/settings/ui/app.js              |   1 +
  platforms/settings/ui/index.html          |   2 +
  platforms/settings/ui/mod.css             |  15 +
- platforms/settings/ui/mod.js              |  89 +++++
+ platforms/settings/ui/mod.js              |  91 +++++
  platforms/windows/tsf/src/lib.rs          |   1 +
  platforms/windows/tsf/src/modapps.rs      |  31 ++
  platforms/windows/tsf/src/session.rs      |  16 +
- 26 files changed, 1286 insertions(+), 1 deletion(-)
+ 26 files changed, 1427 insertions(+), 1 deletion(-)
  create mode 100644 core/session/mod_mixed.go
  create mode 100644 core/session/mod_mixed_test.go
  create mode 100644 core/session/mod_toggle.go
@@ -63,63 +63,69 @@ index ec6c396..888e98c 100644
  		if err := os.WriteFile(filepath.Join(dir, settings.FileName), b, 0600); err != nil {
  			t.Fatal(err)
 diff --git a/cmd/0c-server/main.go b/cmd/0c-server/main.go
-index 276dff5..357603d 100644
+index 276dff5..301206e 100644
 --- a/cmd/0c-server/main.go
 +++ b/cmd/0c-server/main.go
-@@ -158,6 +158,7 @@ func serve() string {
+@@ -158,6 +158,8 @@ func serve() string {
  	eng.MixedInput = config.MixedInput
  	eng.Toneless = config.EffectiveToneless() // #150：開啟時 session 停用混打的自動判斷；health 的 mixed_input 照設定檔回報。所有符號鍵打半形時暫停（#282）
  	eng.EnglishAutocomplete = config.EnglishAutocomplete
 +	eng.EndOnToggle = config.EndOnToggle() // 0c-ime-mod
++	eng.ShiftUpperLiteral = config.ShiftUpperLiteral() // 0c-ime-mod
  	eng.CandidateBeforeCursor = config.CandidateCursor == "before"
  	eng.EmojiShortcut = config.EmojiShortcut
  	eng.EmojiEqualsFirst = config.EmojiEqualsFirst
-@@ -526,6 +527,9 @@ func serve() string {
+@@ -526,6 +528,10 @@ func serve() string {
  	if punctuationSource != "" {
  		srv.Info["punctuation_source"] = punctuationSource
  	}
 +	// 0c-ime-mod：外殼依這兩項決定切換行為的顯示與哪些程式從英文開始（執行檔名稱以 | 分隔）。
 +	srv.Info["end_composition_on_toggle"] = fmt.Sprint(config.EndOnToggle())
++	srv.Info["shift_upper_literal"] = fmt.Sprint(config.ShiftUpperLiteral())
 +	srv.Info["english_apps"] = config.EnglishAppsJoined()
  	srv.Info["english_words"] = fmt.Sprint(eng.English.Len())
  	srv.Info["english_pack"] = eng.EnglishPack
  	if eng.EnglishPack == "" {
 diff --git a/cmd/0c-update/main.go b/cmd/0c-update/main.go
-index 2b34fcb..b8a8665 100644
+index 2b34fcb..b76b16b 100644
 --- a/cmd/0c-update/main.go
 +++ b/cmd/0c-update/main.go
-@@ -115,6 +115,9 @@ func listSettings(w io.Writer, r settings.Report, path string) {
+@@ -115,6 +115,11 @@ func listSettings(w io.Writer, r settings.Report, path string) {
  		}
  	}
  	fuzzyConfig := s.FuzzyConfig()
 +	// 0c-ime-mod
-+	fmt.Fprintf(w, "%s=%s（切換中英時結束組字）\n%s=%s（一律從英文開始的程式，以 | 分隔）\n",
-+		settings.ModEndOnToggleItem, onOff(s.EndOnToggle()), settings.ModEnglishAppsItem, s.EnglishAppsJoined())
++	fmt.Fprintf(w, "%s=%s（切換中英時結束組字）\n%s=%s（Shift＋大寫不併入混打）\n%s=%s（一律從英文開始的程式，以 | 分隔）\n",
++		settings.ModEndOnToggleItem, onOff(s.EndOnToggle()),
++		settings.ModShiftUpperLiteralItem, onOff(s.ShiftUpperLiteral()),
++		settings.ModEnglishAppsItem, s.EnglishAppsJoined())
  	for _, p := range fuzzy.Pairs() {
  		fmt.Fprintf(w, "fuzzy-%s=%s（%s 模糊音：off 關閉；select 開候選時合併近音；auto 另在語境明顯支持近音時自動改字，實驗）\n", p.ID(), fuzzyConfig.Mode(p), p.Symbols())
  	}
 diff --git a/core/engine/engine.go b/core/engine/engine.go
-index 0d29e14..d771490 100644
+index 0d29e14..088c8ee 100644
 --- a/core/engine/engine.go
 +++ b/core/engine/engine.go
-@@ -53,6 +53,7 @@ type Engine struct {
+@@ -53,6 +53,8 @@ type Engine struct {
  	EnglishContext        bool              // 字面英文詞後面的中文以那個英文詞為前詞（APP#33，手機）；零值照舊從句首算。
  	NineSegment           bool              // 注音九宮格「自動切字」（手機，預設關）：九宮格的鍵不必按聲調鍵，由核心切音節。
  	EnglishAutocomplete   bool
 +	EndOnToggle           bool                // 0c-ime-mod：切換中英時結束組字
++	ShiftUpperLiteral     bool                // 0c-ime-mod：中英混打中 Shift＋大寫直接定案
  	MixedInput            bool                // opt-in bilingual keys; disabled preserves legacy behavior.
  	English               *english.Dictionary // nil uses the authored prototype vocabulary.
  	EnglishPack           string              // host-supplied pack version for diagnostics; empty means prototype.
-@@ -175,6 +176,7 @@ func (e *Engine) OpenSession() uint64 {
+@@ -175,6 +177,8 @@ func (e *Engine) OpenSession() uint64 {
  	e.sessions[e.next].EnglishContext = e.EnglishContext
  	e.sessions[e.next].NineSegment = e.NineSegment
  	e.sessions[e.next].EnglishAutocomplete = e.EnglishAutocomplete
 +	e.sessions[e.next].EndOnToggle = e.EndOnToggle // 0c-ime-mod
++	e.sessions[e.next].ShiftUpperLiteral = e.ShiftUpperLiteral // 0c-ime-mod
  	e.sessions[e.next].MixedInput = e.MixedInput
  	e.sessions[e.next].EmojiShortcut = e.EmojiShortcut
  	e.sessions[e.next].EmojiEqualsFirst = e.EmojiEqualsFirst
 diff --git a/core/session/mixed.go b/core/session/mixed.go
-index 23e3d1f..95e54f8 100644
+index 23e3d1f..f09e354 100644
 --- a/core/session/mixed.go
 +++ b/core/session/mixed.go
 @@ -406,6 +406,9 @@ func (s *Session) mixedToneChars() (int, zhuyin.Syllable, []string) {
@@ -175,17 +181,29 @@ index 23e3d1f..95e54f8 100644
  	// 打錯一鍵的注音（#203）：後段以數字鍵結尾（qji3wu0 的 ㄉㄧㄢ 天）也要切開，但切出來的後段要有字母，
  	// 只用數字鍵的後段照舊交給下面「帳號、編號」的判斷。接空白的單一鍵只認聲母（ㄗ 資、ㄙ 思）：型號、版本後面的
  	// 單一字母（gpt4o、ps4u、win7u）不是 ㄟ、ㄧ 一聲。
+@@ -1645,6 +1666,9 @@ func (s *Session) mixedKey(k string) bool {
+ 		return true
+ 	}
+ 	s.settleTokenAn()
++	if s.modShiftUpperKey(k) { // 0c-ime-mod
++		return true
++	}
+ 	if k == " " {
+ 		s.flushMixed()
+ 		s.insertMixedLiteral(" ", false, false)
 diff --git a/core/session/mod_mixed.go b/core/session/mod_mixed.go
 new file mode 100644
-index 0000000..6eece45
+index 0000000..2d5f8c4
 --- /dev/null
 +++ b/core/session/mod_mixed.go
-@@ -0,0 +1,442 @@
+@@ -0,0 +1,465 @@
 +package session
 +
 +// 0c-ime-mod：中英混打的英文後接注音補救。
 +//
-+// 包含四項：
++// 包含五項：
++//  0. ShiftUpperLiteral（預設開啟）：中英混打時按住 Shift 輸入的大寫字母（A–Z）直接定案為字面，不併進混打待定串，
++//     放開 Shift 後緊接的任何注音（OKi␣ → OK喔、AE54 → AE至／製、HTMLk27 → HTML的、P2k7 → P的）都照正常注音處理；
 +//  1. 單一個大寫字母後面接注音（P2k7 → P的、Pz/␣ → P風）；
 +//  2. 「我的詞彙」裡的英文詞當英文前段（加了 AE 後 AE54 → AE至、AE5␣ → AE之）；全大寫後快打反序兩鍵（HTMLk27 → HTML的、MACkx7 → MAC了）；
 +//  3. 英文後面緊接數字／標點鍵組成的注音（如 AE54、AE53、AE56、AE04、AE-6、AE5␣），單獨打時照官方維持型號（AE86、MA87），
@@ -214,6 +232,27 @@ index 0000000..6eece45
 +
 +func modAllUpper(t string) bool {
 +	return t != "" && !strings.ContainsFunc(t, func(r rune) bool { return r < 'A' || r > 'Z' })
++}
++
++// modShiftUpperKey：中英混打中按住 Shift 輸入的大寫字母（A–Z）直接定案為字面，不併進混打待定串，
++// 放開 Shift 後緊接的按鍵一律照正常注音／混打重新起算（OKi␣ → OK喔、AE54 → AE至／製、HTMLk27 → HTML的、P2k7 → P的）。
++// 前面已有待定按鍵（例如 iPhone 的 i、macOS 的 mac、YouTube 的 ou）時先照原樣定案，再插入大寫字元。
++func (s *Session) modShiftUpperKey(k string) bool {
++	if !s.ShiftUpperLiteral || len(k) != 1 || k[0] < 'A' || k[0] > 'Z' {
++		return false
++	}
++	if s.mixed.raw != "" {
++		if s.mixed.choice == 2 || s.mixed.accepted != "" {
++			s.flushMixed()
++		} else {
++			s.flushMixedAsTyped()
++		}
++	}
++	previous, at, before := slices.Clone(s.path), s.cursor, len(s.syls)
++	s.insertMixedLiteral(k, false, false)
++	s.refresh()
++	s.keepMixedDisplay(previous, at, len(s.syls)-before)
++	return true
 +}
 +
 +// modWordLead 回報 lead 是否是有效的英文／英數前段（以 ASCII 字母結尾、只含英數，且含大寫字母或至少兩個小寫字母；
@@ -625,10 +664,10 @@ index 0000000..6eece45
 +}
 diff --git a/core/session/mod_mixed_test.go b/core/session/mod_mixed_test.go
 new file mode 100644
-index 0000000..b705263
+index 0000000..18382eb
 --- /dev/null
 +++ b/core/session/mod_mixed_test.go
-@@ -0,0 +1,268 @@
+@@ -0,0 +1,345 @@
 +package session
 +
 +import (
@@ -897,6 +936,83 @@ index 0000000..b705263
 +		}
 +	}
 +}
++
++func modShiftUpperSession() *Session {
++	lex, sys := lexicon.NewMem(), lm.NewMem()
++	for _, e := range []struct {
++		w, r string
++		p    float64
++	}{
++		{"喔", "ㄛ", 1e-3}, {"噢", "ㄛ", 2e-4}, {"一", "ㄧ", 2e-3}, {"我", "ㄨㄛˇ", 2e-3}, {"風", "ㄈㄥ", 5e-4},
++		{"至", "ㄓˋ", 8e-4}, {"製", "ㄓˋ", 2e-4}, {"作", "ㄗㄨㄛˋ", 1e-3}, {"製作", "ㄓˋ ㄗㄨㄛˋ", 5e-4},
++		{"之", "ㄓ", 1e-3}, {"前", "ㄑㄧㄢˊ", 8e-4}, {"之前", "ㄓ ㄑㄧㄢˊ", 6e-4},
++		{"的", "ㄉㄜ˙", 1.6e-2}, {"了", "ㄌㄜ˙", 5e-3}, {"是", "ㄕˋ", 5e-3}, {"嗎", "ㄇㄚ˙", 2e-3},
++		{"嗄", "ㄚˊ", 3e-7},
++	} {
++		lex.Add(lexicon.Entry{Surface: e.w, Reading: zhuyin.ParseReading(e.r), PRW: 1})
++		sys.SetUni(e.w, e.p)
++	}
++	s := New(personal.NewModel(lex, sys))
++	s.MixedInput = true
++	s.ShiftUpperLiteral = true
++	var words []english.Word
++	for _, w := range []string{"hello", "google", "iphone", "macos"} {
++		words = append(words, english.Word{Text: w, Weight: 65})
++	}
++	s.English = english.New(words)
++	return s
++}
++
++// 0c-ime-mod：ShiftUpperLiteral 開啟時，按住 Shift 打出的大寫字母直接定案為字面，放開後緊接的任何注音都照正常注音處理；
++// 不按 Shift 的小寫混打與較長的字首大寫／駝峰英文仍維持英文。
++func TestModShiftUpperLiteral(t *testing.T) {
++	for _, tc := range []struct{ keys, want string }{
++		{"OKi ", "OK喔"},
++		{"OKi7", "OK喔"},
++		{"ji3OKi ", "我OK喔"},
++		{"OKu ", "OK一"},
++		{"OKa87", "OK嗎"},
++		{"OKg4", "OK是"},
++		{"OK ji3", "OK 我"},
++		{"AE54yji4", "AE製作"},
++		{"AE54", "AE至"},
++		{"AE5 fu06", "AE之前"},
++		{"HTMLk27", "HTML的"},
++		{"MACkx7", "MAC了"},
++		{"P2k7", "P的"},
++		{"Pz/ ", "P風"},
++		{"C4D54yji4", "C4D製作"},
++		{"AE86", "AE86"},
++		{"AE862k7", "AE86的"},
++		{"hello ", "hello "},
++		{"helloji3", "hello我"},
++		{"Google ", "Google "},
++		{"iPhone ", "iPhone "},
++		{"macOS ", "macOS "},
++	} {
++		s := modShiftUpperSession()
++		mixedType(s, tc.keys)
++		if got := key(s, proto.KeyEnter).Commit; got != tc.want {
++			t.Errorf("%q：%q，要 %q", tc.keys, got, tc.want)
++		}
++	}
++
++	// OK喔 的「喔」是真正注音音節，按 ↓ 可換成同音字「噢」或原按鍵「i 」。
++	s := modShiftUpperSession()
++	mixedType(s, "OKi ")
++	got := itemTexts(key(s, proto.KeyDown))
++	if !slices.Contains(got, "噢") || !slices.Contains(got, "i ") {
++		t.Errorf("OK喔 按 ↓ 應有同音字與原按鍵：%q", got)
++	}
++
++	// 關閉 ShiftUpperLiteral 時恢復原本行為（OKi␣ 留字面）。
++	s = modShiftUpperSession()
++	s.ShiftUpperLiteral = false
++	mixedType(s, "OKi ")
++	if commit := key(s, proto.KeyEnter).Commit; commit != "OKi " {
++		t.Errorf("關閉 ShiftUpperLiteral 時 OKi␣：%q，要 %q", commit, "OKi ")
++	}
++}
 diff --git a/core/session/mod_toggle.go b/core/session/mod_toggle.go
 new file mode 100644
 index 0000000..84c98f1
@@ -1017,18 +1133,19 @@ index 0000000..49d42f0
 +	}
 +}
 diff --git a/core/session/session.go b/core/session/session.go
-index f221069..3f4ac57 100644
+index f221069..a27a808 100644
 --- a/core/session/session.go
 +++ b/core/session/session.go
-@@ -128,6 +128,7 @@ type Session struct {
+@@ -128,6 +128,8 @@ type Session struct {
  	missedMemo        map[zhuyin.Syllable][]zhuyin.Syllable // 打的音節補上一鍵的讀音（missedFor，#335）
  	// MixedInput is opt-in; English is a shared, immutable vocabulary.
  	EnglishAutocomplete   bool
 +	EndOnToggle           bool // 0c-ime-mod：切換中英時結束組字（mod_toggle.go）
++	ShiftUpperLiteral     bool // 0c-ime-mod：中英混打中 Shift＋大寫直接定案（mod_mixed.go）
  	MixedInput            bool
  	English               *english.Dictionary
  	EnglishContext        bool // 由宿主設定（APP#33，手機）：字面英文詞後面的中文不從句首算（english_context.go）；零值照舊
-@@ -553,6 +554,11 @@ func (s *Session) Handle(r proto.Request) proto.Snapshot {
+@@ -553,6 +555,11 @@ func (s *Session) Handle(r proto.Request) proto.Snapshot {
  		}
  		// 使用者自己切換或外殼設定模式之後，關掉 Caps Lock 不再改變模式（#173）。
  		s.capsEnglish = false
@@ -1040,7 +1157,7 @@ index f221069..3f4ac57 100644
  		s.setMode(english, r.Type == proto.Toggle && r.Restore, stash)
  	case proto.CapsLock:
  		handled, commit = s.capsLockChanged(r.On)
-@@ -1522,6 +1528,9 @@ func (s *Session) openCandidates(length int) {
+@@ -1522,6 +1529,9 @@ func (s *Session) openCandidates(length int) {
  			s.openSyllableLiteral(p)
  			return
  		}
@@ -1050,7 +1167,7 @@ index f221069..3f4ac57 100644
  		start := s.literalFloor(pos)
  		end := s.literalStep(start, 1)
  		var text strings.Builder
-@@ -1868,6 +1877,9 @@ func (s *Session) selectCandidate(id int) bool {
+@@ -1868,6 +1878,9 @@ func (s *Session) selectCandidate(id int) bool {
  	if s.cand.mixed {
  		return s.selectMixed(id)
  	}
@@ -1062,14 +1179,14 @@ index f221069..3f4ac57 100644
  	}
 diff --git a/internal/settings/mod.go b/internal/settings/mod.go
 new file mode 100644
-index 0000000..628ee94
+index 0000000..a0faf45
 --- /dev/null
 +++ b/internal/settings/mod.go
-@@ -0,0 +1,137 @@
+@@ -0,0 +1,159 @@
 +package settings
 +
-+// 0c-ime-mod：個人改裝的兩項設定，存在設定檔的保留成員（extra）裡，不改原本的結構與讀寫流程。
-+// 官方版讀到這兩個鍵會當成不認得的欄位原樣保留，所以裝回官方版、再裝回改裝版時設定不會遺失。
++// 0c-ime-mod：個人改裝的設定，存在設定檔的保留成員（extra）裡，不改原本的結構與讀寫流程。
++// 官方版讀到這些鍵會當成不認得的欄位原樣保留，所以裝回官方版、再裝回改裝版時設定不會遺失。
 +
 +import (
 +	"encoding/json"
@@ -1079,10 +1196,12 @@ index 0000000..628ee94
 +)
 +
 +const (
-+	modEndOnToggleKey  = "end_composition_on_toggle" // 設定檔欄位
-+	modEnglishAppsKey  = "english_apps"
-+	ModEndOnToggleItem = "end-composition-on-toggle" // 命令列／設定程式的鍵
-+	ModEnglishAppsItem = "english-apps"
++	modEndOnToggleKey        = "end_composition_on_toggle" // 設定檔欄位
++	modShiftUpperLiteralKey  = "shift_upper_literal"
++	modEnglishAppsKey        = "english_apps"
++	ModEndOnToggleItem       = "end-composition-on-toggle" // 命令列／設定程式的鍵
++	ModShiftUpperLiteralItem = "shift-upper-literal"
++	ModEnglishAppsItem       = "english-apps"
 +	modMaxApps         = 64
 +	modMaxAppLen       = 128
 +)
@@ -1113,6 +1232,19 @@ index 0000000..628ee94
 +// EndOnToggle：單按 Shift 切換中英時結束組字（送出已組好的字、清掉沒打完的注音）。預設開啟。
 +func (s Settings) EndOnToggle() bool {
 +	raw, ok := s.modExtra()[modEndOnToggleKey]
++	if !ok {
++		return true
++	}
++	var v bool
++	if json.Unmarshal(raw, &v) != nil {
++		return true
++	}
++	return v
++}
++
++// ShiftUpperLiteral：中英混打中按住 Shift 打的大寫字母直接定案，不併進混打待定串。預設開啟。
++func (s Settings) ShiftUpperLiteral() bool {
++	raw, ok := s.modExtra()[modShiftUpperLiteralKey]
 +	if !ok {
 +		return true
 +	}
@@ -1165,6 +1297,8 @@ index 0000000..628ee94
 +	return []spec{
 +		{ModEndOnToggleItem, "切換中英時結束組字", "切換時關掉懸浮視窗，之後按鍵直接給程式。", "on", []string{"on", "off"},
 +			func(s Settings) string { return onOff(s.EndOnToggle()) }},
++		{ModShiftUpperLiteralItem, "Shift＋大寫不併入混打", "中英混打時，按住 Shift 打的大寫直接定案，放開後照正常注音處理。", "on", []string{"on", "off"},
++			func(s Settings) string { return onOff(s.ShiftUpperLiteral()) }},
 +		// 值是以 | 分隔的執行檔名稱；設定程式另外畫成清單。
 +		{ModEnglishAppsItem, "一律從英文開始的程式", "這些程式一開就是英文，打中文再按 Shift。", "", []string{""},
 +			func(s Settings) string { return strings.Join(s.EnglishApps(), "|") }},
@@ -1179,6 +1313,11 @@ index 0000000..628ee94
 +			return true, &SetError{Code: CodeInvalidValue, Key: key, Msg: key + " 只接受 on 或 off"}
 +		}
 +		return true, s.modSetExtra(modEndOnToggleKey, value == "on")
++	case ModShiftUpperLiteralItem:
++		if value != "on" && value != "off" {
++			return true, &SetError{Code: CodeInvalidValue, Key: key, Msg: key + " 只接受 on 或 off"}
++		}
++		return true, s.modSetExtra(modShiftUpperLiteralKey, value == "on")
 +	case ModEnglishAppsItem:
 +		var list []string
 +		if strings.TrimSpace(value) != "" && value != "none" {
@@ -1205,10 +1344,10 @@ index 0000000..628ee94
 +func (s Settings) EnglishAppsJoined() string { return strings.Join(s.EnglishApps(), "|") }
 diff --git a/internal/settings/mod_test.go b/internal/settings/mod_test.go
 new file mode 100644
-index 0000000..69c2638
+index 0000000..373cdd7
 --- /dev/null
 +++ b/internal/settings/mod_test.go
-@@ -0,0 +1,56 @@
+@@ -0,0 +1,62 @@
 +package settings
 +
 +import (
@@ -1219,10 +1358,13 @@ index 0000000..69c2638
 +
 +func TestModDefaultsAndRoundTrip(t *testing.T) {
 +	s := Default()
-+	if !s.EndOnToggle() || len(s.EnglishApps()) != 0 {
-+		t.Fatalf("預設：切換結束組字開、清單空：%v %v", s.EndOnToggle(), s.EnglishApps())
++	if !s.EndOnToggle() || !s.ShiftUpperLiteral() || len(s.EnglishApps()) != 0 {
++		t.Fatalf("預設：切換結束組字與大寫不併入混打開、清單空：%v %v %v", s.EndOnToggle(), s.ShiftUpperLiteral(), s.EnglishApps())
 +	}
 +	if err := s.Set(ModEndOnToggleItem, "off"); err != nil {
++		t.Fatal(err)
++	}
++	if err := s.Set(ModShiftUpperLiteralItem, "off"); err != nil {
 +		t.Fatal(err)
 +	}
 +	if err := s.Set(ModEnglishAppsItem, `AfterFX.exe|C:\Program Files\Adobe\Adobe Premiere Pro.exe|afterfx.EXE| `); err != nil {
@@ -1237,11 +1379,11 @@ index 0000000..69c2638
 +		t.Fatal(err)
 +	}
 +	got := r.Settings
-+	if got.EndOnToggle() {
++	if got.EndOnToggle() || got.ShiftUpperLiteral() {
 +		t.Fatal("關閉後存檔再讀應為 off")
 +	}
 +	for _, note := range r.Notes {
-+		if strings.Contains(note, "english_apps") || strings.Contains(note, "end_composition_on_toggle") {
++		if strings.Contains(note, "english_apps") || strings.Contains(note, "end_composition_on_toggle") || strings.Contains(note, "shift_upper_literal") {
 +			t.Fatalf("改裝的欄位不該出現在「不認得的欄位」提示：%q", note)
 +		}
 +	}
@@ -1264,21 +1406,25 @@ index 0000000..69c2638
 +	if err := got.Set(ModEndOnToggleItem, "maybe"); err == nil {
 +		t.Fatal("不合法的值應回錯誤")
 +	}
++	if err := got.Set(ModShiftUpperLiteralItem, "maybe"); err == nil {
++		t.Fatal("不合法的值應回錯誤")
++	}
 +}
 diff --git a/internal/settings/settings.go b/internal/settings/settings.go
-index df307f2..417e286 100644
+index df307f2..6792339 100644
 --- a/internal/settings/settings.go
 +++ b/internal/settings/settings.go
-@@ -582,6 +582,8 @@ func (s Settings) notes() []string {
+@@ -582,6 +582,9 @@ func (s Settings) notes() []string {
  	var kept map[string]json.RawMessage
  	if s.extra != "" {
  		_ = json.Unmarshal([]byte(s.extra), &kept)
 +		delete(kept, modEndOnToggleKey) // 0c-ime-mod：改裝的設定存在保留欄位，不是「不認得」
++		delete(kept, modShiftUpperLiteralKey)
 +		delete(kept, modEnglishAppsKey)
  	}
  	for _, key := range []string{"selection", "punctuation", "document_context", "mixed_input", "english_autocomplete", "left_shift", "esc_clear", "space_selects", "candidate_cursor", "advance_after_select", "candidate_layout", "candidate_size", "emoji_shortcut", "emoji_equals_first", "keyboard_layout", "selection_keys", "toggle_key", "shift_tap_ms", "mode_memory", "start_mode", "output_simplified", "simplified_hotkey", "ctrl_punctuation", "shift_symbol_halfwidth", "all_symbols_halfwidth", "cjk_latin_space", "cjk_digit_space", "zhuyin_error_hint", "personal_learning", "caps_lock_english", "mode_switch_hint", "toneless"} {
  		if raw, ok := kept[key]; ok {
-@@ -1051,6 +1053,7 @@ func specsOn(goos string) []spec {
+@@ -1051,6 +1054,7 @@ func specsOn(goos string) []spec {
  		r := r
  		out = append(out, spec{r.key, r.label, r.description, r.get(inputstyleDefaultRules()), r.values, func(s Settings) string { return r.get(s.ProfileRules()) }})
  	}
@@ -1286,7 +1432,7 @@ index df307f2..417e286 100644
  	return out
  }
  
-@@ -1399,6 +1402,9 @@ func (s *Settings) set(key, value string) error {
+@@ -1399,6 +1403,9 @@ func (s *Settings) set(key, value string) error {
  	if s.profileLocked(key) {
  		return &SetError{Code: "locked_by_profile", Key: key, Msg: "此項由選用的輸入習慣固定；請先複製成自訂"}
  	}
@@ -1491,15 +1637,15 @@ index 0000000..9493ad4
 +.mod-pick .desc { color: var(--muted); font-size: 12px; }
 diff --git a/platforms/settings/ui/mod.js b/platforms/settings/ui/mod.js
 new file mode 100644
-index 0000000..3b25cbb
+index 0000000..7b0782a
 --- /dev/null
 +++ b/platforms/settings/ui/mod.js
-@@ -0,0 +1,89 @@
+@@ -0,0 +1,91 @@
 +// 0c-ime-mod：輸入設定頁的「中英切換（改裝）」卡片——切換時結束組字、一律從英文開始的程式。
 +// app.js 只呼叫 ZcMod.keys 與 ZcMod.render；其他都在這裡，官方更新時比較不會衝突。
 +(function () {
 +  'use strict';
-+  const KEYS = ['end-composition-on-toggle', 'english-apps'];
++  const KEYS = ['end-composition-on-toggle', 'shift-upper-literal', 'english-apps'];
 +  let picker = null; // { loading, apps: [{exe,title}], error }
 +
 +  function splitApps(value) {
@@ -1510,9 +1656,10 @@ index 0000000..3b25cbb
 +    const { h, row, itemRow, changePairs, invoke, toast, state, locked, rerender } = ctx;
 +    const items = (state.settings && state.settings.items) || [];
 +    const endItem = items.find((item) => item.key === KEYS[0]);
-+    const appsItem = items.find((item) => item.key === KEYS[1]);
-+    if (!endItem && !appsItem) return;
-+    // 官方的頁面也會畫這兩項（0.2.16 起 itemsOnPage 不經過改裝），先拿掉再畫改裝自己的卡片。
++    const upperItem = items.find((item) => item.key === KEYS[1]);
++    const appsItem = items.find((item) => item.key === KEYS[2]);
++    if (!endItem && !upperItem && !appsItem) return;
++    // 官方的頁面也會畫這些改裝項（0.2.16 起 itemsOnPage 不經過改裝），先拿掉再畫改裝自己的卡片。
 +    for (const key of KEYS) {
 +      const label = root.querySelector('[id="label-' + key + '"]');
 +      const official = label && label.closest('.row');
@@ -1520,11 +1667,12 @@ index 0000000..3b25cbb
 +    }
 +    const card = h('div', { class: 'card' });
 +    if (endItem) card.append(itemRow(Object.assign({}, endItem, { help_url: null }), locked)); // 官網說明頁沒有改裝的設定
++    if (upperItem) card.append(itemRow(Object.assign({}, upperItem, { help_url: null }), locked));
 +    if (appsItem) card.append(appsBlock(appsItem));
 +    root.append(h('h2', {}, '中英切換（改裝）'), card);
 +
 +    function save(list) {
-+      return changePairs([[KEYS[1], list.length ? list.join('|') : 'none']]);
++      return changePairs([[KEYS[2], list.length ? list.join('|') : 'none']]);
 +    }
 +
 +    function appsBlock(item) {
