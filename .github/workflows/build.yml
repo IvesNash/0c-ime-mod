@@ -51,7 +51,8 @@ jobs:
           FORCE: ${{ inputs.force }}
           EVENT: ${{ github.event_name }}
         run: |
-          tag=$(git ls-remote --tags --refs "$UPSTREAM" 'v*' | awk -F/ '{print $3}' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          # 暫時鎖定 v0.2.*（Go 引擎）；0.9.x 為 C17 重寫引擎，待官方正式推上官網並移植改裝後再放開
+          tag=$(git ls-remote --tags --refs "$UPSTREAM" 'v*' | awk -F/ '{print $3}' | grep -E '^v0\.2\.[0-9]+$' | sort -V | tail -1)
           mod=$(tr -d '[:space:]' < MOD_VERSION)
           version="${tag#v}-mod.${mod}"
           skip=false
