@@ -51,8 +51,8 @@ jobs:
           FORCE: ${{ inputs.force }}
           EVENT: ${{ github.event_name }}
         run: |
-          # 暫時鎖定 v0.2.*（Go 引擎）；0.9.x 為 C17 重寫引擎，待官方正式推上官網並移植改裝後再放開
-          tag=$(git ls-remote --tags --refs "$UPSTREAM" 'v*' | awk -F/ '{print $3}' | grep -E '^v0\.2\.[0-9]+$' | sort -V | tail -1)
+          # 0.9.x 起桌面引擎是 C17（core/native），改裝自 mod.21 起以 C 引擎為底；release/0.2 分支之後若再發 0.2.x，版號較小不會選到。
+          tag=$(git ls-remote --tags --refs "$UPSTREAM" 'v*' | awk -F/ '{print $3}' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
           mod=$(tr -d '[:space:]' < MOD_VERSION)
           version="${tag#v}-mod.${mod}"
           skip=false
@@ -113,17 +113,20 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
+      - name: 安裝 C 引擎測試需要的套件
+        run: sudo apt-get update && sudo apt-get install -y python3-numpy libssl-dev
       - name: 測試改動到的部分
         working-directory: src
         run: |
           set -o pipefail
-          go test ./core/session/ ./core/engine/ ./internal/settings/ ./cmd/0c-update/ ./cmd/0c-server/ 2>&1 | tee ../test.log
+          # Go 的設定與更新器，以及 C 引擎的完整對照測試（含改裝的 internal/nativecheck/mod_test.go）。
+          { go test ./internal/settings/ ./cmd/0c-update/ && make test-native; } 2>&1 | tee ../test.log
       - name: 整理測試錯誤訊息
         if: failure()
         run: |
           if [ -f test.log ]; then
-            body=$(tail -n 80 test.log | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\r//g;s/\n/%0A/g')
-            echo "::error title=go test::$body"
+            body=$( (grep -E -B2 -A8 '^(--- FAIL|FAIL|panic:)|_test\.go:[0-9]+:|error:' test.log | head -120; echo '---- 最後 40 行 ----'; tail -n 40 test.log) | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\r//g;s/\n/%0A/g')
+            echo "::error title=測試::$body"
           fi
       - name: 下載字典
         working-directory: src
@@ -213,8 +216,8 @@ jobs:
           靈犀注音 ${TAG} ＋ 改裝 ${VERSION##*-}
 
           - 切換中英時結束組字
-          - 大寫字母後接注音
-          - Shift＋- 打半形底線
+          - Shift＋大寫不併入混打
+          - 英文後接注音補救（AE54作 → AE製作、HTMLk27 → HTML的、我的詞彙英文詞後接注音）
           - 一律從英文開始的程式
 
           安裝：在 PowerShell 執行 \`install-mod.ps1\`（見儲存庫首頁說明）。

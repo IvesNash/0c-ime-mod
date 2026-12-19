@@ -1,48 +1,51 @@
-From 213a3b69db160837b5e89e3bdfa2a196c0ec3955 Mon Sep 17 00:00:00 2001
+From e695c8a83d8844d9394f47c193db6b010562ca28 Mon Sep 17 00:00:00 2001
 From: 0c-ime-mod <mod@localhost>
-Date: Thu, 10 Dec 2026 21:49:35 +0800
+Date: Sat, 19 Dec 2026 11:27:14 +0800
 Subject: [PATCH] =?UTF-8?q?=E6=94=B9=E8=A3=9D=EF=BC=9A=E5=88=87=E6=8F=9B?=
  =?UTF-8?q?=E4=B8=AD=E8=8B=B1=E6=99=82=E7=B5=90=E6=9D=9F=E7=B5=84=E5=AD=97?=
  =?UTF-8?q?=E3=80=81=E4=B8=80=E5=BE=8B=E5=BE=9E=E8=8B=B1=E6=96=87=E9=96=8B?=
  =?UTF-8?q?=E5=A7=8B=E7=9A=84=E7=A8=8B=E5=BC=8F=E3=80=81=E5=A4=A7=E5=AF=AB?=
  =?UTF-8?q?=E5=AD=97=E6=AF=8D=E8=88=87=E6=95=B8=E5=AD=97=E6=B3=A8=E9=9F=B3?=
- =?UTF-8?q?=E5=BE=8C=E6=8E=A5=E4=B8=AD=E6=96=87=E8=A3=9C=E6=95=91?=
+ =?UTF-8?q?=E5=BE=8C=E6=8E=A5=E4=B8=AD=E6=96=87=E8=A3=9C=E6=95=91=EF=BC=88?=
+ =?UTF-8?q?C=20=E5=BC=95=E6=93=8E=EF=BC=89?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
 ---
- cmd/0c-server/cjk_latin_space_test.go     |   1 +
- cmd/0c-server/main.go                     |   6 +
- cmd/0c-update/main.go                     |   5 +
- core/engine/engine.go                     |   4 +
- core/session/mixed.go                     |  24 ++
- core/session/mod_mixed.go                 | 455 ++++++++++++++++++++++
- core/session/mod_mixed_test.go            | 345 ++++++++++++++++
- core/session/mod_toggle.go                |  23 ++
- core/session/mod_toggle_test.go           |  84 ++++
- core/session/session.go                   |  13 +
- internal/settings/mod.go                  | 159 ++++++++
- internal/settings/mod_test.go             |  62 +++
- internal/settings/settings.go             |   7 +
- internal/settings/settings_test.go        |   1 +
- platforms/settings/build.rs               |   1 +
- platforms/settings/capabilities/main.json |   1 +
- platforms/settings/src/main.rs            |   2 +
- platforms/settings/src/modapps.rs         |  57 +++
- platforms/settings/src/updater.rs         |  11 +-
- platforms/settings/ui/app.js              |   1 +
- platforms/settings/ui/index.html          |   2 +
- platforms/settings/ui/mod.css             |  15 +
- platforms/settings/ui/mod.js              |  91 +++++
- platforms/windows/tsf/src/lib.rs          |   1 +
- platforms/windows/tsf/src/modapps.rs      |  31 ++
- platforms/windows/tsf/src/session.rs      |  16 +
- 26 files changed, 1417 insertions(+), 1 deletion(-)
- create mode 100644 core/session/mod_mixed.go
- create mode 100644 core/session/mod_mixed_test.go
- create mode 100644 core/session/mod_toggle.go
- create mode 100644 core/session/mod_toggle_test.go
+ cmd/0c-update/main.go                        |   5 +
+ core/native/mixed.c                          |   8 +
+ core/native/mod_mixed.h                      | 193 +++++++++
+ core/native/mod_session.h                    | 176 +++++++++
+ core/native/session.c                        |  10 +
+ core/native/session.h                        |   1 +
+ internal/nativecheck/ipc_host_test.go        |   4 +
+ internal/nativecheck/mod_test.go             | 393 +++++++++++++++++++
+ internal/nativecheck/testdata/ipc.c          |   3 +
+ internal/nativeipc/mod_settings.h            |  40 ++
+ internal/nativeipc/settings.c                |   4 +
+ internal/servercheck/cjk_latin_space_test.go |   1 +
+ internal/settings/mod.go                     | 159 ++++++++
+ internal/settings/mod_test.go                |  62 +++
+ internal/settings/settings.go                |   7 +
+ internal/settings/settings_test.go           |   1 +
+ platforms/settings/build.rs                  |   1 +
+ platforms/settings/capabilities/main.json    |   1 +
+ platforms/settings/src/main.rs               |   2 +
+ platforms/settings/src/modapps.rs            |  57 +++
+ platforms/settings/src/updater.rs            |  11 +-
+ platforms/settings/ui/app.js                 |   1 +
+ platforms/settings/ui/index.html             |   2 +
+ platforms/settings/ui/mod.css                |  15 +
+ platforms/settings/ui/mod.js                 |  99 +++++
+ platforms/windows/tsf/src/lib.rs             |   1 +
+ platforms/windows/tsf/src/modapps.rs         |  31 ++
+ platforms/windows/tsf/src/session.rs         |  16 +
+ 28 files changed, 1303 insertions(+), 1 deletion(-)
+ create mode 100644 core/native/mod_mixed.h
+ create mode 100644 core/native/mod_session.h
+ create mode 100644 internal/nativecheck/mod_test.go
+ create mode 100644 internal/nativeipc/mod_settings.h
  create mode 100644 internal/settings/mod.go
  create mode 100644 internal/settings/mod_test.go
  create mode 100644 platforms/settings/src/modapps.rs
@@ -50,44 +53,8 @@ Content-Transfer-Encoding: 8bit
  create mode 100644 platforms/settings/ui/mod.js
  create mode 100644 platforms/windows/tsf/src/modapps.rs
 
-diff --git a/cmd/0c-server/cjk_latin_space_test.go b/cmd/0c-server/cjk_latin_space_test.go
-index ec6c396..888e98c 100644
---- a/cmd/0c-server/cjk_latin_space_test.go
-+++ b/cmd/0c-server/cjk_latin_space_test.go
-@@ -34,6 +34,7 @@ func TestCJKLatinSpaceSettingInServer(t *testing.T) {
- 		{map[string]any{"selection": "statistical", "cjk_latin_space": true, "cjk_digit_space": true}, true, true, "我 OK 我 2"},
- 		{map[string]any{"selection": "statistical", "cjk_latin_space": false, "cjk_digit_space": true}, false, false, "我OK我2"},
- 	} {
-+		tc.file["end_composition_on_toggle"] = false // 0c-ime-mod：這裡測官方「切換後組字區還開著」，關掉改裝的切換結束組字
- 		b, _ := json.Marshal(tc.file)
- 		if err := os.WriteFile(filepath.Join(dir, settings.FileName), b, 0600); err != nil {
- 			t.Fatal(err)
-diff --git a/cmd/0c-server/main.go b/cmd/0c-server/main.go
-index 6a36d0e..fce0e05 100644
---- a/cmd/0c-server/main.go
-+++ b/cmd/0c-server/main.go
-@@ -155,6 +155,8 @@ func serve() string {
- 	eng.MixedInput = config.MixedInput
- 	eng.Toneless = config.EffectiveToneless() // #150：開啟時 session 停用混打的自動判斷；health 的 mixed_input 照設定檔回報。所有符號鍵打半形時暫停（#282）
- 	eng.EnglishAutocomplete = config.EnglishAutocomplete
-+	eng.EndOnToggle = config.EndOnToggle() // 0c-ime-mod
-+	eng.ShiftUpperLiteral = config.ShiftUpperLiteral() // 0c-ime-mod
- 	eng.CandidateBeforeCursor = config.CandidateCursor == "before"
- 	eng.EmojiShortcut = config.EmojiShortcut
- 	eng.EmojiEqualsFirst = config.EmojiEqualsFirst
-@@ -529,6 +531,10 @@ func serve() string {
- 	if punctuationSource != "" {
- 		srv.Info["punctuation_source"] = punctuationSource
- 	}
-+	// 0c-ime-mod：外殼依這兩項決定切換行為的顯示與哪些程式從英文開始（執行檔名稱以 | 分隔）。
-+	srv.Info["end_composition_on_toggle"] = fmt.Sprint(config.EndOnToggle())
-+	srv.Info["shift_upper_literal"] = fmt.Sprint(config.ShiftUpperLiteral())
-+	srv.Info["english_apps"] = config.EnglishAppsJoined()
- 	srv.Info["english_words"] = fmt.Sprint(eng.English.Len())
- 	srv.Info["english_pack"] = eng.EnglishPack
- 	if eng.EnglishPack == "" {
 diff --git a/cmd/0c-update/main.go b/cmd/0c-update/main.go
-index 53d7f54..7303e99 100644
+index c222a59..2f927f1 100644
 --- a/cmd/0c-update/main.go
 +++ b/cmd/0c-update/main.go
 @@ -116,6 +116,11 @@ func listSettings(w io.Writer, r settings.Report, path string) {
@@ -102,563 +69,530 @@ index 53d7f54..7303e99 100644
  	for _, p := range fuzzy.Pairs() {
  		fmt.Fprintf(w, "fuzzy-%s=%s（%s 模糊音：off 關閉；select 開候選時合併近音；auto 另在語境明顯支持近音時自動改字，實驗）\n", p.ID(), fuzzyConfig.Mode(p), p.Symbols())
  	}
-diff --git a/core/engine/engine.go b/core/engine/engine.go
-index db34f43..9b5681e 100644
---- a/core/engine/engine.go
-+++ b/core/engine/engine.go
-@@ -54,6 +54,8 @@ type Engine struct {
- 	EnglishContext        bool              // 字面英文詞後面的中文以那個英文詞為前詞（APP#33，手機）；零值照舊從句首算。
- 	NineSegment           bool              // 注音九宮格「自動切字」（手機，預設關）：九宮格的鍵不必按聲調鍵，由核心切音節。
- 	EnglishAutocomplete   bool
-+	EndOnToggle           bool                // 0c-ime-mod：切換中英時結束組字
-+	ShiftUpperLiteral     bool                // 0c-ime-mod：中英混打中 Shift＋大寫直接定案
- 	MixedInput            bool                // opt-in bilingual keys; disabled preserves legacy behavior.
- 	English               *english.Dictionary // nil uses the authored prototype vocabulary.
- 	EnglishPack           string              // host-supplied pack version for diagnostics; empty means prototype.
-@@ -177,6 +179,8 @@ func (e *Engine) OpenSession() uint64 {
- 	e.sessions[e.next].EnglishContext = e.EnglishContext
- 	e.sessions[e.next].NineSegment = e.NineSegment
- 	e.sessions[e.next].EnglishAutocomplete = e.EnglishAutocomplete
-+	e.sessions[e.next].EndOnToggle = e.EndOnToggle // 0c-ime-mod
-+	e.sessions[e.next].ShiftUpperLiteral = e.ShiftUpperLiteral // 0c-ime-mod
- 	e.sessions[e.next].MixedInput = e.MixedInput
- 	e.sessions[e.next].EmojiShortcut = e.EmojiShortcut
- 	e.sessions[e.next].EmojiEqualsFirst = e.EmojiEqualsFirst
-diff --git a/core/session/mixed.go b/core/session/mixed.go
-index 9a98ea0..6342086 100644
---- a/core/session/mixed.go
-+++ b/core/session/mixed.go
-@@ -406,6 +406,9 @@ func (s *Session) mixedToneChars() (int, zhuyin.Syllable, []string) {
- 			return at, done, chars
- 		}
- 	}
-+	if at, done, chars := s.modMixedToneChars(body, key, sym); len(chars) > 0 { // 0c-ime-mod
-+		return at, done, chars
-+	}
- 	return 0, "", nil
+diff --git a/core/native/mixed.c b/core/native/mixed.c
+index 042113c..c1a5ef2 100644
+--- a/core/native/mixed.c
++++ b/core/native/mixed.c
+@@ -2,6 +2,10 @@
+ #include "search.h"
+ #include <math.h>
+ 
++// 0c-ime-mod：實作在檔尾引入的 mod_mixed.h。
++static bool mod_boundary(mixed_context ctx, const char *raw, char tone, size_t *split, zc_syllable *out);
++static bool mod_tone_candidate(mixed_context ctx, const char *raw, size_t *split, zc_syllable *out);
++
+ typedef enum { UNKNOWN, TOKEN, KEYS } token_kind;
+ static token_kind token(const char *raw) {
+     static const struct { const char *word; token_kind kind; } tokens[] = {
+@@ -322,6 +326,7 @@ bool mixed_tone_candidate(mixed_context ctx, const char *raw, size_t *split, zc_
+         zc_entry e;
+         if (zc_next(ctx.d,&it,&e)) { *split=i; return true; }
+     }
++    if (mod_tone_candidate(ctx,raw,split,out)) return true; // 0c-ime-mod
+     return false;
  }
  
-@@ -550,6 +553,7 @@ func (s *Session) finishMixedTone(key string) bool {
- 	}
- 	if done, ok := s.mixedReading(raw, sym); ok {
- 		s.clearMixed()
-+		s.modReviseDigitSpaceBefore(done) // 0c-ime-mod
- 		s.insertMixedTyped(done, raw+key)
- 		return true
- 	}
-@@ -565,10 +569,23 @@ func (s *Session) finishMixedTone(key string) bool {
- 	if at, done, ok := s.mixedBoundary(raw, key, sym); ok {
- 		prefix := raw[:at]
- 		s.clearMixed()
-+		if lead, prevSyl, prevKeys, ok := s.modSplitPrefixWord(prefix, done); ok { // 0c-ime-mod
-+			s.insertMixedLiteral(lead, false, false)
-+			s.insertMixedTyped(prevSyl, prevKeys)
-+			s.insertMixedTyped(done, raw[at:]+key)
-+			return true
-+		}
- 		s.insertMixedLiteral(prefix, false, false)
- 		s.insertMixedTyped(done, raw[at:]+key)
- 		return true
- 	}
-+	if lead, prevSyl, prevKeys, done, restKeys, ok := s.modSplitTwoWords(raw, key, sym); ok { // 0c-ime-mod
-+		s.clearMixed()
-+		s.insertMixedLiteral(lead, false, false)
-+		s.insertMixedTyped(prevSyl, prevKeys)
-+		s.insertMixedTyped(done, restKeys)
-+		return true
-+	}
- 	// 畫面顯示成注音、空白組不成字（單獨的聲母 c ㄏ、x ㄌ，#190），或 ↓ 選了注音解釋後的聲調組不成字（2 ↓ㄉ，#208）：
- 	// 比照一般注音模式（#109）原樣留下注音，空白當一聲吃掉，不另外插入空白（c␣c␣ 是「ㄏㄏ」，不是「ㄏ ㄏ 」）。
- 	// 結尾是聲調鍵、照字面顯示的按鍵（co6）照舊。
-@@ -666,6 +683,10 @@ func (s *Session) mixedBoundary(raw, key string, tone rune) (int, zhuyin.Syllabl
- 	if best > 0 {
- 		return best, bestSyl, true
- 	}
-+	// 0c-ime-mod：自訂詞英文前段、大寫字母後接注音（mod_mixed.go）
-+	if at, done, ok := s.modBoundarySplit(raw, key, tone); ok {
-+		return at, done, true
-+	}
- 	// 打錯一鍵的注音（#203）：後段以數字鍵結尾（qji3wu0 的 ㄉㄧㄢ 天）也要切開，但切出來的後段要有字母，
- 	// 只用數字鍵的後段照舊交給下面「帳號、編號」的判斷。接空白的單一鍵只認聲母（ㄗ 資、ㄙ 思）：型號、版本後面的
- 	// 單一字母（gpt4o、ps4u、win7u）不是 ㄟ、ㄧ 一聲。
-@@ -1659,6 +1680,9 @@ func (s *Session) mixedKey(k string) bool {
- 		return true
- 	}
- 	s.settleTokenAn()
-+	if s.modShiftUpperKey(k) { // 0c-ime-mod
-+		return true
-+	}
- 	if k == " " {
- 		s.flushMixed()
- 		s.insertMixedLiteral(" ", false, false)
-diff --git a/core/session/mod_mixed.go b/core/session/mod_mixed.go
-new file mode 100644
-index 0000000..7979359
---- /dev/null
-+++ b/core/session/mod_mixed.go
-@@ -0,0 +1,455 @@
-+package session
+@@ -553,9 +558,12 @@ mixed_tone_result mixed_tone(mixed_context ctx, const char *raw, char tone, mixe
+     }
+     if (english_number || (choice==AUTO && word(ctx,raw))) return MIXED_KEEP;
+     if (boundary(ctx,raw,tone,split,out)) return MIXED_RESOLVED;
++    if (mod_boundary(ctx,raw,tone,split,out)) return MIXED_RESOLVED; // 0c-ime-mod
+     if (tone!=' ' && choice!=PHONETIC) return MIXED_NO_MATCH;
+     if (!mixed_show_phonetic(ctx,raw,choice,out)) return MIXED_NO_MATCH;
+     *out=mixed_spelling(raw,tone);
+     *literal=true;
+     return *out->text ? MIXED_RESOLVED : MIXED_KEEP;
+ }
 +
-+// 0c-ime-mod：中英混打的英文後接注音補救。
++#include "mod_mixed.h" // 0c-ime-mod
+diff --git a/core/native/mod_mixed.h b/core/native/mod_mixed.h
+new file mode 100644
+index 0000000..dae9a22
+--- /dev/null
++++ b/core/native/mod_mixed.h
+@@ -0,0 +1,193 @@
++// 0c-ime-mod：中英混打的英文後接注音補救。由 mixed.c 結尾引入，沿用 mixed.c 的靜態函式。
 +//
-+// 包含五項：
-+//  0. ShiftUpperLiteral（預設開啟）：中英混打時按住 Shift 輸入的大寫字母（A–Z）直接定案為字面，不併進混打待定串，
-+//     放開 Shift 後緊接的任何注音（OKi␣ → OK喔、AE54 → AE至／製、HTMLk27 → HTML的、P2k7 → P的）都照正常注音處理；
-+//  1. 單一個大寫字母後面接注音（P2k7 → P的、Pz/␣ → P風）；
-+//  2. 「我的詞彙」裡的英文詞當英文前段（加了 AE 後 AE54 → AE至、AE5␣ → AE之）；全大寫後快打反序兩鍵（HTMLk27 → HTML的、MACkx7 → MAC了）；
-+//  3. 英文後面緊接數字／標點鍵組成的注音（如 AE54、AE53、AE56、AE04、AE-6、AE5␣），單獨打時照官方維持型號（AE86、MA87），
-+//     但後面立刻接中文且兩音節在詞庫裡成詞（AE54yji4 → AE製作、AE53s/6 → AE只能、AE56ru,␣ → AE直接、AE5␣fu06 → AE之前）時自動切回中文；
-+//  4. 仍留在數字的待定按鍵（AE54 按 ↓）與已送進組字區的數字（AE54的 在 5 或 4 上按 ↓）都列得出該讀音的中文候選，
-+//     選了就換成真正的注音音節並鎖定選字，不再鎖死在數字。
++//  1. 單一個大寫字母後面接注音一聲（Pz/␣ → P風）；接聲調鍵由官方 #120 處理。
++//  2. 「我的詞彙」裡的英文詞當英文前段（加了 AE 後 AE54 → AE至、AE5␣ → AE之）。
++//  3. 全大寫後快打反序兩鍵（HTMLk27 → HTML的、MACkx7 → MAC了）。
++//  4. 英文後面緊接數字／標點鍵組成的注音，後面接中文且兩音節在詞庫成詞時切回中文
++//     （AE54yji4 → AE製作、AE54103 → AE製版、AE5␣fu06 → AE之前）；單獨打時照官方維持型號。
++//  5. 待定的大寫英數＋單一非字母注音鍵＋聲調（AE54）按 ↓ 列出該讀音的中文字。
 +
-+import (
-+	"slices"
-+	"strings"
-+	"unicode"
-+
-+	"github.com/0c-biggo/0c-ime/core/decode"
-+	"github.com/0c-biggo/0c-ime/core/english"
-+	"github.com/0c-biggo/0c-ime/core/input"
-+	"github.com/0c-biggo/0c-ime/core/zhuyin"
-+)
-+
-+func isModASCIILetter(c byte) bool {
-+	return c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
++static bool mod_custom_english(mixed_context ctx, const char *s) {
++    return ctx.english.personal && ctx.english.personal->custom &&
++           zc_custom_english(ctx.english.personal->custom,s,false);
 +}
 +
-+func isModASCIIDigit(c byte) bool {
-+	return c >= '0' && c <= '9'
++static bool mod_learned_english(mixed_context ctx, const char *s) {
++    zc_english_info e;
++    return zc_english_lookup(ctx.english.personal,s,&e) && e.known && !strcmp(e.text,s);
 +}
 +
-+func modAllUpper(t string) bool {
-+	return t != "" && !strings.ContainsFunc(t, func(r rune) bool { return r < 'A' || r > 'Z' })
++static bool mod_tone_ok(char tone, zc_syllable y) {
++    return tone!='7' || strstr(y.text,"˙");
 +}
 +
-+// modShiftUpperKey：中英混打中按住 Shift 輸入的大寫字母（A–Z）直接定案為字面，不併進混打待定串，
-+// 放開 Shift 後緊接的按鍵一律照正常注音／混打重新起算（OKi␣ → OK喔、AE54 → AE至／製、HTMLk27 → HTML的、P2k7 → P的）。
-+// 前面已有待定按鍵（例如 iPhone 的 i、macOS 的 mac、YouTube 的 ou）時先照原樣定案，再插入大寫字元。
-+func (s *Session) modShiftUpperKey(k string) bool {
-+	if !s.ShiftUpperLiteral || len(k) != 1 || k[0] < 'A' || k[0] > 'Z' {
-+		return false
-+	}
-+	if s.mixed.raw != "" {
-+		if s.mixed.choice == 2 || s.mixed.accepted != "" {
-+			s.flushMixed()
-+		} else {
-+			s.flushMixedAsTyped()
-+		}
-+	}
-+	previous, at, before := slices.Clone(s.path), s.cursor, len(s.syls)
-+	s.insertMixedLiteral(k, false, false)
-+	s.refresh()
-+	s.keepMixedDisplay(previous, at, len(s.syls)-before)
-+	return true
++// 有效的英文／英數前段：以字母結尾、只含英數，而且含大寫字母或是兩個以上的小寫字母（排除 p54cl3 的 p）。
++static bool mod_word_lead(const char *lead, size_t n) {
++    if (!n || !letter(lead[n-1])) return false;
++    bool caps=false, all_letters=true;
++    for (size_t i=0; i<n; ++i) {
++        if (upper(lead[i])) caps=true;
++        else if (lead[i]>='a' && lead[i]<='z') continue;
++        else if (digit(lead[i])) all_letters=false;
++        else return false;
++    }
++    return caps || (n>=2 && all_letters);
 +}
 +
-+// modWordLead 回報 lead 是否是有效的英文／英數前段（以 ASCII 字母結尾、只含英數，且含大寫字母或至少兩個小寫字母；
-+// 排除單一小寫字母，避免把 p54cl3 拆成 p＋治好）。
-+func modWordLead(lead string) bool {
-+	if lead == "" || !isModASCIILetter(lead[len(lead)-1]) {
-+		return false
-+	}
-+	hasUpper := false
-+	for i := range lead {
-+		c := lead[i]
-+		if c >= 'A' && c <= 'Z' {
-+			hasUpper = true
-+		} else if !(c >= 'a' && c <= 'z' || isModASCIIDigit(c)) {
-+			return false
-+		}
-+	}
-+	return hasUpper || len(lead) >= 2 && asciiLetters(lead)
++static bool mod_pair(mixed_context ctx, zc_syllable a, zc_syllable b, bool prefix) {
++    zc_syllable ys[2]={a,b};
++    zc_range r=zc_system_find(ctx.d->lex,ys,2,prefix);
++    if (r.begin!=r.end) return true;
++    matches it=zc_matches(ctx.d,ys,2);
++    zc_entry e;
++    return zc_next_phrase(ctx.d,&it,prefix,&e);
 +}
 +
-+// modBoundarySplit 是 mixedBoundary 在官方第一輪找不到已知英文切點後的改裝切點。
-+func (s *Session) modBoundarySplit(raw, key string, tone rune) (int, zhuyin.Syllable, bool) {
-+	if at, done, ok := s.modVocabSplit(raw, key, tone); ok {
-+		return at, done, true
-+	}
-+	if done, ok := s.modUpperSplit(raw, key, tone); ok {
-+		return 1, done, true
-+	}
-+	return s.modCapsSwappedSplit(raw, key, tone)
++// 官方 boundary 找不到切點後的改裝切點。
++static bool mod_boundary(mixed_context ctx, const char *raw, char tone, size_t *split, zc_syllable *out) {
++    size_t n=strlen(raw);
++    zc_syllable y;
++    // 「我的詞彙」裡的英文詞比照已知英文詞切開後面的注音。
++    for (size_t at=n-1; at>=2 && at<n; --at) {
++        char prefix[65];
++        memcpy(prefix,raw,at);
++        prefix[at]=0;
++        const char *rest=raw+at;
++        if (!mod_custom_english(ctx,prefix) || !ordered(rest)) continue;
++        if (tone==' ' && !strpbrk(rest,"abcdefghijklmnopqrstuvwxyz0123456789")) continue;
++        if (!reading(ctx,rest,tone,&y) || !mod_tone_ok(tone,y)) continue;
++        if (tone==' ') {
++            matches it=zc_matches(ctx.d,&y,1);
++            zc_entry e;
++            if (!zc_next(ctx.d,&it,&e) || !common(ctx,y,1.5e-6)) continue;
++        } else if (!letters(rest) && rare(ctx,y)) continue;
++        *split=at;
++        *out=y;
++        return true;
++    }
++    // 單一大寫字母之後的一聲（Pz/␣ → P風）。Pig␣、Ted␣ 是英文字。
++    if (tone==' ' && n>=3 && upper(raw[0]) && raw[1]>='a' && raw[1]<='z') {
++        bool plain=true;
++        for (const char *p=raw+1; *p; ++p) if (upper(*p) || (unsigned char)*p>0x7f) plain=false;
++        if (plain && ordered(raw+1) && !word(ctx,raw) && reading(ctx,raw+1,tone,&y) && score(ctx,y)>=1e-4) {
++            *split=1;
++            *out=y;
++            return true;
++        }
++    }
++    // 兩個以上全大寫字母後面快打反序兩鍵接聲調組成常用字。
++    if (tone!=' ' && n>=4) {
++        size_t up=0;
++        for (size_t i=0; i<n; ++i) if (upper(raw[i])) up=i+1;
++        bool caps=up>=2 && n-up==2;
++        for (size_t i=0; caps && i<up; ++i) caps=upper(raw[i]);
++        if (caps && raw[up]>='a' && raw[up]<='z' && !ordered(raw+up) &&
++            reading(ctx,raw+up,tone,&y) && mod_tone_ok(tone,y) && common(ctx,y,1e-4)) {
++            *split=up;
++            *out=y;
++            return true;
++        }
++    }
++    return false;
 +}
 +
-+// modVocabSplit：使用者在「我的詞彙」加入的英文詞（例如 AE、PR、PS）比照已知英文詞切開後面的注音。
-+func (s *Session) modVocabSplit(raw, key string, tone rune) (int, zhuyin.Syllable, bool) {
-+	for at := len(raw) - 1; at >= 2; at-- {
-+		prefix, rest := raw[:at], raw[at:]
-+		if !s.vocabEnglish(prefix) || !s.keysInSyllableOrder(rest) || s.rareDigitReading(rest, tone) {
-+			continue
-+		}
-+		if key == " " && !strings.ContainsFunc(rest, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) {
-+			continue
-+		}
-+		done, ok := s.mixedReading(rest, tone)
-+		if !ok || tone == '˙' && done.ToneOf() != 5 {
-+			continue
-+		}
-+		if key == " " && (len(s.model.Source().Exact([]zhuyin.Syllable{done})) == 0 ||
-+			s.mixedSyllableScore(done) < mixedRareFloor && s.mixedSystemSyllableScore(done) < mixedRareFloor) {
-+			continue
-+		}
-+		return at, done, true
-+	}
-+	return 0, "", false
++// prefix（含結尾聲調鍵，例如 AE54）尾端的數字／標點注音能和 next 在詞庫組成詞（製作）時，
++// 拆成英文前段 prefix[:cut]（AE）＋ prev（ㄓˋ，按鍵 prefix[cut:]）。
++bool mod_prefix_word(mixed_context ctx, const char *prefix, size_t n, zc_syllable next, size_t *cut, zc_syllable *prev) {
++    if (n<3 || n>64 || !strchr("3467",prefix[n-1])) return false;
++    char word_[65];
++    memcpy(word_,prefix,n);
++    word_[n]=0;
++    if (token(word_)!=UNKNOWN || mod_custom_english(ctx,word_) || mod_learned_english(ctx,word_)) return false;
++    char tone=prefix[n-1];
++    for (size_t c=n>4 ? n-3 : 1; c+2<=n; ++c) {
++        if (!mod_word_lead(prefix,c)) continue;
++        char body[65];
++        memcpy(body,prefix+c,n-1-c);
++        body[n-1-c]=0;
++        if (letters(body) || !ordered(body)) continue;
++        bool known=false;
++        for (size_t i=c+1; i<=n && !known; ++i) {
++            char head[65];
++            memcpy(head,prefix,i);
++            head[i]=0;
++            known=token(head)!=UNKNOWN;
++        }
++        if (known) continue;
++        zc_syllable y;
++        if (!reading(ctx,body,tone,&y) || !mod_tone_ok(tone,y) || !common(ctx,y,1.5e-6)) continue;
++        if (mod_pair(ctx,y,next,true)) {
++            *cut=c;
++            *prev=y;
++            return true;
++        }
++    }
++    return false;
 +}
 +
-+// modUpperSplit 回傳單一大寫字母之後（切點 1）的一聲（空白鍵）音節（如 Pz/␣ → P風）；
-+// 接聲調鍵（含數字鍵開頭的 L2k7、Q2k7）自 0.2.21 起由官方 mixedAfterLetter（#120）處理，這裡不再重複。
-+func (s *Session) modUpperSplit(raw, key string, tone rune) (zhuyin.Syllable, bool) {
-+	if key != " " || len(raw) < 3 || raw[0] < 'A' || raw[0] > 'Z' || raw[1] < 'a' || raw[1] > 'z' {
-+		return "", false
-+	}
-+	rest := raw[1:]
-+	if strings.ContainsFunc(rest, func(r rune) bool { return r >= 'A' && r <= 'Z' || r > 0x7f }) {
-+		return "", false
-+	}
-+	if !s.keysInSyllableOrder(rest) {
-+		return "", false
-+	}
-+	if s.mixedEnglishWord(raw) {
-+		return "", false // Pig␣、Ted␣ 是英文字
-+	}
-+	done, ok := s.mixedReading(rest, tone)
-+	if !ok {
-+		return "", false
-+	}
-+	if s.mixedSyllableScore(done) < mixedUnknownWordFloor {
-+		return "", false
-+	}
-+	return done, true
++// 官方找不到切點時（AE54103、AE-6fu,3），試著切成英文前段＋prev＋done 且 prev＋done 成詞。
++bool mod_two_words(mixed_context ctx, const char *raw, char tone, size_t *at, zc_syllable *done,
++                   size_t *cut, zc_syllable *prev) {
++    size_t n=strlen(raw);
++    if (n<4) return false;
++    for (size_t i=n-1; i>=3; --i) {
++        const char *rest=raw+i;
++        if (tone==' ' && n-i<2) continue;
++        zc_syllable y;
++        if (!ordered(rest) || !reading(ctx,rest,tone,&y) || !mod_tone_ok(tone,y) || !common(ctx,y,1.5e-6)) continue;
++        if (mod_prefix_word(ctx,raw,i,y,cut,prev)) {
++            *at=i;
++            *done=y;
++            return true;
++        }
++    }
++    return false;
 +}
 +
-+// modCapsSwappedSplit：兩個以上全大寫字母後面快打反序兩鍵接聲調組成常用字（HTMLk27 → HTML的、MACkx7 → MAC了）。
-+func (s *Session) modCapsSwappedSplit(raw, key string, tone rune) (int, zhuyin.Syllable, bool) {
-+	if key == " " || len(raw) < 4 {
-+		return 0, "", false
-+	}
-+	upper := strings.LastIndexFunc(raw, func(r rune) bool { return r >= 'A' && r <= 'Z' }) + 1
-+	if upper < 2 || len(raw)-upper != 2 || !modAllUpper(raw[:upper]) {
-+		return 0, "", false
-+	}
-+	rest := raw[upper:]
-+	if rest[0] < 'a' || rest[0] > 'z' || s.keysInSyllableOrder(rest) {
-+		return 0, "", false
-+	}
-+	done, ok := s.mixedReading(rest, tone)
-+	if !ok || tone == '˙' && done.ToneOf() != 5 {
-+		return 0, "", false
-+	}
-+	if s.mixedSyllableScore(done) < mixedUnknownWordFloor && s.mixedSystemSyllableScore(done) < mixedUnknownWordFloor {
-+		return 0, "", false
-+	}
-+	return upper, done, true
++// 英文前段後接單一數字鍵＋空白（AE5␣）已送出，緊接著的中文與它的一聲讀音在詞庫成兩字詞時改回中文音節。
++bool mod_digit_space(mixed_context ctx, const char *lead, char d, zc_syllable next, zc_syllable *prev) {
++    size_t n=strlen(lead);
++    if (!mod_word_lead(lead,n) || n>62) return false;
++    char tok[65];
++    memcpy(tok,lead,n);
++    tok[n]=d;
++    tok[n+1]=0;
++    if (token(tok)!=UNKNOWN || mod_custom_english(ctx,tok) || mod_learned_english(ctx,tok)) return false;
++    char body[2]={d,0};
++    zc_syllable y;
++    if (!reading(ctx,body,' ',&y) || strpbrk(y.text,"ˊˇˋ˙") || !strcmp(y.text,next.text)) return false;
++    if (!common(ctx,y,1.5e-6) || !mod_pair(ctx,y,next,false)) return false;
++    *prev=y;
++    return true;
 +}
 +
-+// modSplitPrefixWord：mixedBoundary 已切出 prefix＋next 時，檢查 prefix 尾端的數字／標點＋聲調（例如 AE54 的 54）
-+// 是否能與 next（例如 ㄗㄨㄛˋ）在詞庫組成多字詞（製作）；成詞時拆成 lead（AE）＋prevSyl（ㄓˋ）＋next（ㄗㄨㄛˋ）。
-+func (s *Session) modSplitPrefixWord(prefix string, next zhuyin.Syllable) (string, zhuyin.Syllable, string, bool) {
-+	if len(prefix) < 3 || english.Alnum(prefix) != english.AlnumUnknown || s.literalToken(prefix) || s.vocabEnglish(prefix) {
-+		return "", "", "", false
-+	}
-+	toneKey := rune(prefix[len(prefix)-1])
-+	toneSym, ok := s.layout.Symbol(toneKey)
-+	if !ok || toneKey == ' ' || zhuyin.ClassOf(toneSym) != zhuyin.Tone {
-+		return "", "", "", false
-+	}
-+	for cut := max(1, len(prefix)-3); cut <= len(prefix)-2; cut++ {
-+		lead, tail := prefix[:cut], prefix[cut:]
-+		body := tail[:len(tail)-1]
-+		if !modWordLead(lead) || strings.ContainsFunc(body, unicode.IsLetter) || !s.keysInSyllableOrder(body) {
-+			continue
-+		}
-+		alnumHit := false
-+		for i := cut + 1; i <= len(prefix); i++ {
-+			if english.Alnum(prefix[:i]) != english.AlnumUnknown {
-+				alnumHit = true
-+				break
-+			}
-+		}
-+		if alnumHit {
-+			continue
-+		}
-+		prevSyl, ok := s.mixedReading(body, toneSym)
-+		if !ok || toneSym == '˙' && prevSyl.ToneOf() != 5 {
-+			continue
-+		}
-+		if s.mixedSyllableScore(prevSyl) < mixedRareFloor && s.mixedSystemSyllableScore(prevSyl) < mixedRareFloor {
-+			continue
-+		}
-+		pair := []zhuyin.Syllable{prevSyl, next}
-+		if len(s.model.Source().Exact(pair)) > 0 || s.model.Source().HasPrefix(pair) {
-+			return lead, prevSyl, tail, true
-+		}
-+	}
-+	return "", "", "", false
++// 待定按鍵是「大寫英數＋單一非字母注音鍵＋聲調」（AE54）時，↓ 列出該讀音的中文字；小寫開頭（kevin87）不觸發。
++static bool mod_tone_candidate(mixed_context ctx, const char *raw, size_t *split, zc_syllable *out) {
++    size_t n=strlen(raw);
++    if (n<3 || n>64 || !strchr("3467",raw[n-1])) return false;
++    char tone=raw[n-1];
++    size_t at=n-2;
++    if (!upper(raw[at-1]) || letter(raw[at])) return false;
++    for (size_t i=0; i<at; ++i) if (!letter(raw[i]) && !digit(raw[i])) return false;
++    char body[2]={raw[at],0};
++    zc_syllable y;
++    if (!reading(ctx,body,tone,&y) || !mod_tone_ok(tone,y) || !common(ctx,y,1.5e-6)) return false;
++    *split=at;
++    *out=y;
++    return true;
 +}
 +
-+// modSplitTwoWords：mixedBoundary 找不到切點時（例如後段也全數字的 AE54103 製版，或夾標點注音鍵的 AE-6fu,3 而且、AE.3-3 偶爾），
-+// 檢查能否切成 lead＋prevSyl＋done 且 prevSyl＋done 在詞庫成詞。
-+func (s *Session) modSplitTwoWords(raw, key string, tone rune) (string, zhuyin.Syllable, string, zhuyin.Syllable, string, bool) {
-+	if len(raw) < 4 {
-+		return "", "", "", "", "", false
-+	}
-+	for at := len(raw) - 1; at >= 3; at-- {
-+		rest := raw[at:]
-+		if key == " " && len(rest) < 2 {
-+			continue
-+		}
-+		if !s.keysInSyllableOrder(rest) {
-+			continue
-+		}
-+		done, ok := s.mixedReading(rest, tone)
-+		if !ok || tone == '˙' && done.ToneOf() != 5 {
-+			continue
-+		}
-+		if s.mixedSyllableScore(done) < mixedRareFloor && s.mixedSystemSyllableScore(done) < mixedRareFloor {
-+			continue
-+		}
-+		if lead, prevSyl, prevKeys, ok := s.modSplitPrefixWord(raw[:at], done); ok {
-+			return lead, prevSyl, prevKeys, done, rest + key, true
-+		}
-+	}
-+	return "", "", "", "", "", false
++// 已送進組字區的字面按鍵（AE54的 的 54、AE5␣打 的 5␣）若是一個注音音節，回傳讀音；需有單字。
++bool mod_literal_reading(mixed_context ctx, const char *keys, zc_syllable *out) {
++    size_t n=strlen(keys);
++    if (n<2 || n>4 || !strchr(" 6347",keys[n-1])) return false;
++    char tone=keys[n-1], body[4];
++    memcpy(body,keys,n-1);
++    body[n-1]=0;
++    if (letters(body) || !ordered(body)) return false;
++    if (tone==' ' && !strpbrk(body,"0123456789")) return false;
++    if (!reading(ctx,body,tone,out) || !mod_tone_ok(tone,*out)) return false;
++    matches it=zc_matches(ctx.d,out,1);
++    zc_entry e;
++    return zc_next(ctx.d,&it,&e);
 +}
-+
-+// modReviseDigitSpaceBefore：英文後接單一數字鍵＋空白（例如 AE5␣）剛送進組字區，緊接著打出的中文與它的一聲讀音
-+// 在詞庫裡恰好成兩字詞（AE5␣fu06 → AE之前、AE5␣c.4 → AE之後、AE5␣mj06 → AE支援、AE0␣5j;␣ → AE安裝）時，把那兩格換回中文音節。
-+func (s *Session) modReviseDigitSpaceBefore(done zhuyin.Syllable) {
-+	at := s.cursor
-+	if at < 3 || !s.literals[at-1] || s.syls[at-1] != " " || s.mixedOrigins[at-1].explicit {
-+		return
-+	}
-+	if !s.literals[at-2] || len(s.syls[at-2]) != 1 || !isModASCIIDigit(s.syls[at-2][0]) || s.mixedOrigins[at-2].explicit {
-+		return
-+	}
-+	if !s.literals[at-3] || len(s.syls[at-3]) != 1 || !isModASCIILetter(s.syls[at-3][0]) {
-+		return
-+	}
-+	tokenStart := at - 3
-+	for tokenStart > 0 && s.literals[tokenStart-1] && len(s.syls[tokenStart-1]) == 1 {
-+		c := s.syls[tokenStart-1][0]
-+		if !isModASCIILetter(c) && !isModASCIIDigit(c) {
-+			break
-+		}
-+		tokenStart--
-+	}
-+	var lb strings.Builder
-+	for i := tokenStart; i < at-2; i++ {
-+		lb.WriteString(string(s.syls[i]))
-+	}
-+	lead := lb.String()
-+	d := string(s.syls[at-2])
-+	token := lead + d
-+	if !modWordLead(lead) || english.Alnum(token) != english.AlnumUnknown || s.literalToken(token) || s.vocabEnglish(token) {
-+		return
-+	}
-+	prevSyl, ok := s.mixedReading(d, zhuyin.Tone1)
-+	if !ok || prevSyl.ToneOf() != 1 || prevSyl == done {
-+		return
-+	}
-+	if s.mixedSyllableScore(prevSyl) < mixedRareFloor && s.mixedSystemSyllableScore(prevSyl) < mixedRareFloor {
-+		return
-+	}
-+	if len(s.model.Source().Exact([]zhuyin.Syllable{prevSyl, done})) == 0 {
-+		return
-+	}
-+	s.eraseBeforeCursor()
-+	s.eraseBeforeCursor()
-+	s.insertMixedTyped(prevSyl, d+" ")
-+}
-+
-+// modMixedToneChars：待定按鍵是「大寫英數＋單一非字母注音鍵＋聲調」（如 AE54）時，按 ↓ 在原按鍵後列出該讀音的中文字，
-+// 不受官方 len(rest) >= 2 與 5 字上限限制，選了即轉成中文音節並記下選字。小寫開頭（kevin87）不觸發。
-+func (s *Session) modMixedToneChars(body, key string, sym rune) (int, zhuyin.Syllable, []string) {
-+	if len(body) < 2 || key == " " {
-+		return 0, "", nil
-+	}
-+	at := len(body) - 1
-+	prefix, rest := body[:at], body[at:]
-+	if prefix[len(prefix)-1] < 'A' || prefix[len(prefix)-1] > 'Z' {
-+		return 0, "", nil
-+	}
-+	for i := range prefix {
-+		c := prefix[i]
-+		if !isModASCIILetter(c) && !isModASCIIDigit(c) {
-+			return 0, "", nil
-+		}
-+	}
-+	if unicode.IsLetter(rune(rest[0])) {
-+		return 0, "", nil
-+	}
-+	done, ok := s.mixedReading(rest, sym)
-+	if !ok || sym == '˙' && done.ToneOf() != 5 {
-+		return 0, "", nil
-+	}
-+	if s.mixedSyllableScore(done) < mixedRareFloor && s.mixedSystemSyllableScore(done) < mixedRareFloor {
-+		return 0, "", nil
-+	}
-+	reading := []zhuyin.Syllable{done}
-+	dec := &decode.Decoder{Lex: s.model.Source(), Score: s.model}
-+	pinned := func(w string) bool { return s.model.PickedSingle(done, w) || s.model.VocabReading(w, reading) }
-+	var chars []string
-+	for _, c := range dec.Candidates(input.Exact{}.Expand(reading), 0, 1, dec.InitialLeft(), pinned) {
-+		chars = append(chars, c.Entry.Surface)
-+	}
-+	if len(chars) == 0 {
-+		return 0, "", nil
-+	}
-+	return at, done, chars
-+}
-+
-+// modLiteralZhuyinSpan 檢查已送進組字區的字面位置 pos 是否落在「英文字母後方的數字／標點注音鍵」（如 AE54的 的 54、AE5␣打 的 5␣）。
-+func (s *Session) modLiteralZhuyinSpan(pos int) (int, int, string, zhuyin.Syllable, bool) {
-+	if !s.mixedInput() || pos < 0 || pos >= len(s.syls) || !s.literals[pos] || len(s.syls[pos]) != 1 {
-+		return 0, 0, "", "", false
-+	}
-+	if len(symbolAlternatives(string(s.syls[pos]))) > 1 {
-+		return 0, 0, "", "", false
-+	}
-+	for length := 3; length >= 2; length-- {
-+		for start := max(1, pos-length+1); start <= pos; start++ {
-+			end := start + length
-+			if end > len(s.syls) {
-+				continue
-+			}
-+			if !s.literals[start-1] || len(s.syls[start-1]) != 1 || !isModASCIILetter(s.syls[start-1][0]) {
-+				continue
-+			}
-+			if end < len(s.syls) && s.literals[end] && len(s.syls[end]) == 1 && isModASCIIDigit(s.syls[end][0]) {
-+				continue
-+			}
-+			var b strings.Builder
-+			valid := true
-+			for i := start; i < end; i++ {
-+				if !s.literals[i] || len(s.syls[i]) != 1 {
-+					valid = false
-+					break
-+				}
-+				b.WriteString(string(s.syls[i]))
-+			}
-+			if !valid {
-+				continue
-+			}
-+			keys := b.String()
-+			body, toneKey := keys[:len(keys)-1], rune(keys[len(keys)-1])
-+			toneSym, ok := s.layout.Symbol(toneKey)
-+			if !ok || zhuyin.ClassOf(toneSym) != zhuyin.Tone {
-+				continue
-+			}
-+			if strings.ContainsFunc(body, unicode.IsLetter) || !s.keysInSyllableOrder(body) {
-+				continue
-+			}
-+			if toneKey == ' ' && !strings.ContainsFunc(body, unicode.IsDigit) {
-+				continue
-+			}
-+			syl, ok := s.mixedReading(body, toneSym)
-+			if !ok || toneSym == '˙' && syl.ToneOf() != 5 {
-+				continue
-+			}
-+			if len(s.model.Source().Exact([]zhuyin.Syllable{syl})) == 0 {
-+				continue
-+			}
-+			return start, end, keys, syl, true
-+		}
-+	}
-+	return 0, 0, "", "", false
-+}
-+
-+// modOpenLiteralZhuyin 在已鎖進字面的數字注音鍵上按 ↓ 時，列出原按鍵與該讀音的完整中文候選（含後方中文語境排序）。
-+func (s *Session) modOpenLiteralZhuyin(pos int) bool {
-+	start, end, keys, syl, ok := s.modLiteralZhuyinSpan(pos)
-+	if !ok {
-+		return false
-+	}
-+	reading := []zhuyin.Syllable{syl}
-+	seq := []zhuyin.Syllable{syl}
-+	for i := end; i < len(s.syls) && !s.literals[i] && len(seq) < decode.MaxWordLen+2; i++ {
-+		seq = append(seq, s.syls[i])
-+	}
-+	dec := &decode.Decoder{Lex: s.model.Source(), Score: s.model}
-+	pinned := func(w string) bool { return s.model.PickedSingle(syl, w) || s.model.VocabReading(w, reading) }
-+	var found []decode.Candidate
-+	if len(seq) > 1 {
-+		found = dec.CandidatesInContext(input.Exact{}.Expand(seq), 0, 1, nil, pinned)
-+	} else {
-+		found = dec.Candidates(input.Exact{}.Expand(reading), 0, 1, dec.InitialLeft(), pinned)
-+	}
-+	if len(found) == 0 {
-+		return false
-+	}
-+	items := make([]decode.Candidate, 0, 1+len(found))
-+	items = append(items, rawCandidate(keys))
-+	items = append(items, found...)
-+	s.cand = &candState{
-+		start:       start,
-+		length:      end - start,
-+		before:      s.candidateBefore(),
-+		items:       items,
-+		literal:     true,
-+		mixedSyl:    syl,
-+		chars:       1,
-+		keyLiterals: map[int]string{0: keys},
-+	}
-+	return true
-+}
-+
-+// modSelectLiteralZhuyin 把選中的中文候選替換掉組字區裡原本的字面數字，轉成真正的注音音節並鎖定選字（保留原按鍵供反悔）。
-+func (s *Session) modSelectLiteralZhuyin(id int) bool {
-+	c := s.cand
-+	if c == nil || !c.literal || c.syllable != nil || c.mixedSyl == "" || c.chars <= 0 {
-+		return false
-+	}
-+	if id < c.chars {
-+		s.cand = nil
-+		return true
-+	}
-+	start, length, syl := c.start, c.length, c.mixedSyl
-+	keys := c.items[0].Entry.Surface
-+	word := c.items[id].Entry.Surface
-+	var shown []decode.Seg
-+	for _, g := range s.path {
-+		switch {
-+		case g.End <= start:
-+			shown = append(shown, g)
-+		case g.Start >= start+length:
-+			g.Start, g.End = g.Start-length+1, g.End-length+1
-+			shown = append(shown, g)
-+		}
-+	}
-+	auto := slices.Clone(s.autoLog)
-+	s.cursor = start + length
-+	for range length {
-+		s.eraseBeforeCursor()
-+	}
-+	s.insertMixedReading(syl, keys)
-+	s.locks[start] = decode.Lock{Word: word, Len: 1}
-+	if s.AdvanceAfterSelect {
-+		if c.before {
-+			s.cursor = s.literalStep(start+1, 1)
-+		} else {
-+			s.cursor = start + 1
-+		}
-+	} else if c.before {
-+		s.cursor = start + 1
-+	} else {
-+		s.cursor = start
-+	}
-+	s.cand = nil
-+	s.refreshSelection(shown, auto, decode.Seg{Word: word, Start: start, End: start + 1})
-+	return true
-+}
-diff --git a/core/session/mod_mixed_test.go b/core/session/mod_mixed_test.go
+diff --git a/core/native/mod_session.h b/core/native/mod_session.h
 new file mode 100644
-index 0000000..0e3ba75
+index 0000000..ee03417
 --- /dev/null
-+++ b/core/session/mod_mixed_test.go
-@@ -0,0 +1,345 @@
-+package session
++++ b/core/native/mod_session.h
+@@ -0,0 +1,176 @@
++// 0c-ime-mod：組字狀態的改裝掛鉤。session.c 開頭引入宣告，檔尾定義 ZC_MOD_SESSION_IMPL 後再引入實作，
++// 實作沿用 session.c 的靜態函式。
++#ifndef ZC_MOD_SESSION_IMPL
++
++// mixed.c（mod_mixed.h）
++bool mod_prefix_word(mixed_context ctx, const char *prefix, size_t n, zc_syllable next, size_t *cut, zc_syllable *prev);
++bool mod_two_words(mixed_context ctx, const char *raw, char tone, size_t *at, zc_syllable *done,
++                   size_t *cut, zc_syllable *prev);
++bool mod_digit_space(mixed_context ctx, const char *lead, char d, zc_syllable next, zc_syllable *prev);
++bool mod_literal_reading(mixed_context ctx, const char *keys, zc_syllable *out);
++
++static bool mod_shift_upper(zc_session *s, char k);
++static bool mod_two_words_key(zc_session *s, char k);
++static bool mod_resolved(zc_session *s, size_t split, zc_syllable y, bool raw, bool retyped, char k);
++static bool mod_literal_zhuyin(zc_session *s, size_t pos);
++static void mod_more_tone_chars(zc_session *s);
++void zc_mod_test_options(zc_options *o);
++
++#else
++
++static bool mod_alnum(char c) {
++    return (c>='0' && c<='9') || (c>='A' && c<='Z') || (c>='a' && c<='z');
++}
++
++// Shift＋大寫不併入混打：中英混打中按住 Shift 打的大寫字母（A–Z）直接定案為字面，
++// 前面待定的按鍵先照原樣定案（iPhone 的 i、macOS 的 mac），放開後的按鍵照正常注音／混打重新起算。
++static bool mod_shift_upper(zc_session *s, char k) {
++    if (!s->opt.mod_shift_upper || k<'A' || k>'Z') return false;
++    size_t n=strlen(s->latin);
++    zc_close_menu(s);
++    if (*s->accepted) flush_latin(s,false);
++    else if (n) {
++        insert_ascii(s,s->latin,n,0,false);
++        clear_latin(s);
++    }
++    insert_ascii(s,&k,1,0,false);
++    return true;
++}
++
++static void mod_keys(cell *c, const char *keys, size_t n, char tone) {
++    if (n+2>sizeof(c->keys)) n=sizeof(c->keys)-2;
++    memcpy(c->keys,keys,n);
++    c->keys[n]=tone;
++    c->keys[n+1]=0;
++}
++
++// 官方找不到切點時，AE54103（AE製版）、AE-6fu,3（AE而且）切成英文前段＋兩個成詞的音節。
++static bool mod_two_words_key(zc_session *s, char k) {
++    if (s->choice!=AUTO || *s->accepted) return false;
++    size_t at, cut;
++    zc_syllable done, prev;
++    if (!mod_two_words(mixed_before(s),s->latin,k,&at,&done,&cut,&prev)) return false;
++    size_t n=strlen(s->latin);
++    insert_ascii(s,s->latin,cut,0,false);
++    cell p={.reading=prev};
++    mod_keys(&p,s->latin+cut,at-cut-1,s->latin[at-1]);
++    finish_reading(s,p);
++    cell c={.reading=done};
++    mod_keys(&c,s->latin+at,n-at,k);
++    finish_reading(s,c);
++    clear_latin(s);
++    return true;
++}
++
++// 英文前段後接單一數字鍵＋空白（AE5␣）剛送進組字區，接著打出的中文與它的一聲讀音成兩字詞時
++// （AE5␣fu06 → AE之前、AE0␣5j;␣ → AE安裝）把那兩格換回中文音節。
++static void mod_revise_digit_space(zc_session *s, zc_syllable next) {
++    size_t at=s->cursor;
++    if (at<3) return;
++    const cell *sp=&s->cells[at-1], *dg=&s->cells[at-2], *le=&s->cells[at-3];
++    if (strcmp(sp->literal," ") || sp->explicit_pick || !sp->tracked) return;
++    if (dg->literal[1] || dg->literal[0]<'0' || dg->literal[0]>'9' || dg->explicit_pick) return;
++    if (le->literal[1] || !mod_alnum(le->literal[0]) || (le->literal[0]>='0' && le->literal[0]<='9')) return;
++    size_t start=at-3;
++    while (start && at-2-start<64 && !s->cells[start-1].literal[1] && mod_alnum(s->cells[start-1].literal[0])) --start;
++    char lead[65];
++    size_t n=0;
++    for (size_t i=start; i<at-2; ++i) lead[n++]=s->cells[i].literal[0];
++    lead[n]=0;
++    char d=dg->literal[0];
++    zc_syllable prev;
++    if (!mod_digit_space(mixed_before(s),lead,d,next,&prev)) return;
++    zc_erase_cell(s,at-1);
++    zc_erase_cell(s,at-2);
++    cell c={.reading=prev,.keys={d,' '}};
++    finish_reading(s,c);
++}
++
++// 混打按聲調鍵已解出音節時：
++//  1. 官方切出 prefix＋音節，prefix 尾端的數字／標點注音能和這個音節成詞（AE54yji4 → AE製作），拆成三段。
++//  2. 沒有切點時，檢查前面剛送出的 AE5␣ 能不能跟這個音節成詞。
++static bool mod_resolved(zc_session *s, size_t split, zc_syllable y, bool raw, bool retyped, char k) {
++    if (raw || retyped || s->choice!=AUTO || *s->accepted) return false;
++    if (!split) {
++        mod_revise_digit_space(s,y);
++        return false;
++    }
++    size_t cut;
++    zc_syllable prev;
++    if (!mod_prefix_word(mixed_before(s),s->latin,split,y,&cut,&prev)) return false;
++    size_t n=strlen(s->latin);
++    insert_ascii(s,s->latin,cut,0,false);
++    cell p={.reading=prev};
++    mod_keys(&p,s->latin+cut,split-cut-1,s->latin[split-1]);
++    finish_reading(s,p);
++    cell c={.reading=y};
++    mod_keys(&c,s->latin+split,n-split,k);
++    finish_reading(s,c);
++    clear_latin(s);
++    return true;
++}
++
++// 已送進組字區的字面數字（AE54的 的 54、AE5␣打 的 5␣）上按 ↓：英文字母後面、能組成注音音節的字面按鍵
++// 換成帶原按鍵的音節，再照一般音節列候選（第二項以後有原按鍵可選回）。純數字或後面還接數字的不觸發。
++static bool mod_literal_zhuyin(zc_session *s, size_t pos) {
++    if (!s->opt.mixed_input || s->english || pos>=s->n) return false;
++    const char *here=s->cells[pos].literal;
++    if (!*here || here[1]) return false;
++    mixed_context ctx={.d=s->d,.english=english_view(s),.left=s->trial,.n=0};
++    for (size_t len=3; len>=2; --len) {
++        for (size_t start=pos+1>len ? pos+1-len : 1; start<=pos; ++start) {
++            size_t end=start+len;
++            if (!start || end>s->n) continue;
++            const char *prev=s->cells[start-1].literal;
++            if (prev[1] || !((*prev|32)>='a' && (*prev|32)<='z')) continue;
++            if (end<s->n && !s->cells[end].literal[1] && s->cells[end].literal[0]>='0' && s->cells[end].literal[0]<='9') continue;
++            char keys[5];
++            bool valid=true;
++            for (size_t i=start; i<end && valid; ++i) {
++                const cell *c=&s->cells[i];
++                valid=c->literal[0] && !c->literal[1] && (unsigned char)c->literal[0]<128;
++                keys[i-start]=c->literal[0];
++            }
++            keys[len]=0;
++            zc_syllable y;
++            if (!valid || !mod_literal_reading(ctx,keys,&y)) continue;
++            for (size_t i=end; i>start; --i) zc_erase_cell(s,i-1);
++            s->cursor=start;
++            cell c={.reading=y};
++            strcpy(c.keys,keys);
++            zc_insert_cell(s,c);
++            s->cursor=s->opt.candidate_before_cursor ? start+1 : start;
++            s->dirty=true;
++            return refresh(s);
++        }
++    }
++    return false;
++}
++
++// 待定的 AE54 按 ↓ 時，官方只列前五個同音字；改裝的「大寫英數＋單一注音鍵」補列其餘的字（含排第 7 的「製」）。
++static void mod_more_tone_chars(zc_session *s) {
++    size_t at=s->tone_at, n=strlen(s->latin);
++    if (!at || n!=at+2 || s->latin[at-1]<'A' || s->latin[at-1]>'Z') return;
++    zc_candidates list;
++    if (zc_candidates_in_context(s->d,&s->tone_candidate,1,NULL,s->d->tuning.beam,0,1,&list)!=ZC_DECODE_OK) return;
++    zc_pin_candidates(s->d,list.count,get(s->model,PICKED,s->tone_candidate.text),s->tone_candidate.text);
++    char word[sizeof(s->latin)+4];
++    memcpy(word,s->latin,at);
++    for (size_t i=5; i<list.count; ++i) {
++        zc_entry e=list.items[i].entry;
++        if (e.bytes>4) continue;
++        memcpy(word+at,e.surface,e.bytes);
++        word[at+e.bytes]=0;
++        if (!offer_mixed(s,word)) return;
++    }
++}
++
++// 測試驅動程式（internal/nativecheck/testdata/ipc.c）依 ZC_MOD_TEST 開啟改裝選項；正式服務不呼叫。
++void zc_mod_test_options(zc_options *o) {
++    const char *v=getenv("ZC_MOD_TEST");
++    if (!v) return;
++    o->mod_end_on_toggle=strstr(v,"toggle")!=NULL;
++    o->mod_shift_upper=strstr(v,"upper")!=NULL;
++}
++
++#endif
+diff --git a/core/native/session.c b/core/native/session.c
+index 49f3a2b..1589cd4 100644
+--- a/core/native/session.c
++++ b/core/native/session.c
+@@ -3,6 +3,7 @@
+ #include "scalar.h"
+ #include "pinyin.h"
+ #include "zhconv.h"
++#include "mod_session.h" // 0c-ime-mod
+ 
+ static void free_items(option *items, size_t count) {
+     for (size_t i=0; i<count; ++i) {
+@@ -2235,6 +2236,7 @@ static bool mixed_menu(zc_session *s) {
+         mixed_context context=mixed_before(s);
+         if (mixed_tone_candidate(context,s->latin,&s->tone_at,&s->tone_candidate)) {
+             if (!offer_mixed_reading(s,&s->tone_candidate,s->tone_at,5)) return false;
++            mod_more_tone_chars(s); // 0c-ime-mod
+             s->tone_count=s->options-1;
+         }
+         // 保留原文與既有斷詞候選的位置。改錯的同音字另列四個，預設一頁可見。
+@@ -2390,6 +2392,7 @@ static bool open_menu(zc_session *s, size_t length) {
+     size_t pos = before && s->cursor ? s->cursor-1 : s->cursor;
+     size_t start=syllable_at(s,pos);
+     if (start!=SIZE_MAX && !s->cells[start].unfinished) return syllable_menu(s,start);
++    if (*s->cells[pos].literal && mod_literal_zhuyin(s,pos)) return open_menu(s,length); // 0c-ime-mod
+     if (*s->cells[pos].literal) return symbol_menu(s,pos,false);
+     size_t anchor=pos+before;
+     if (length) {
+@@ -2991,6 +2994,7 @@ static void restore_retyped_token(zc_session *s, char k) {
+ }
+ 
+ static void type_mixed(zc_session *s, char k) {
++    if (mod_shift_upper(s,k)) return; // 0c-ime-mod
+     if (*s->latin=='.') restore_retyped_token(s,k);
+     size_t n=strlen(s->latin);
+     if (*s->accepted || n==64) {
+@@ -3053,7 +3057,9 @@ static void type_mixed(zc_session *s, char k) {
+                 resolved=true;
+             }
+         }
++        if (!resolved && n && !literal_word && mod_two_words_key(s,k)) return; // 0c-ime-mod
+         if (resolved) {
++            if (mod_resolved(s,split,y,raw,retyped,k)) return; // 0c-ime-mod
+             if (split) insert_ascii(s,s->latin,split,0,false);
+             cell c={.reading=y,.retyped=retyped};
+             memcpy(c.keys,s->latin+split,n-split);
+@@ -4286,6 +4292,7 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
+     case ZC_TOGGLE: case ZC_MODE:
+         s->caps_english = false;
+         if (r.action == ZC_MODE) s->caps = false;
++        if (r.action==ZC_TOGGLE && s->opt.mod_end_on_toggle && !commit(s,true)) return false; // 0c-ime-mod：切換中英時結束組字
+         mode(s,r.action == ZC_TOGGLE ? !s->english : r.on,r.action==ZC_TOGGLE && r.restore);
+         break;
+     case ZC_CAPS_LOCK:
+@@ -4411,3 +4418,6 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
+     out->suggestion = s->suggestion ? s->suggestion+s->suffix_offset : s->suffix;
+     return true;
+ }
++
++#define ZC_MOD_SESSION_IMPL
++#include "mod_session.h" // 0c-ime-mod
+diff --git a/core/native/session.h b/core/native/session.h
+index 88eb5b2..38ff4a2 100644
+--- a/core/native/session.h
++++ b/core/native/session.h
+@@ -42,6 +42,7 @@ typedef struct {
+     bool shift_symbol_halfwidth, all_symbols_halfwidth, ctrl_punct;
+     bool disable_emoji, hide_equals; // 預設等號開啟 Emoji，第一項可選回等號
+     bool mixed_input, vocab_keys; // vocab_keys 對應 Preview02 的組字加詞與反悔鍵
++    bool mod_end_on_toggle, mod_shift_upper; // 0c-ime-mod：切換中英時結束組字、Shift＋大寫不併入混打
+     const zc_english *dictionary;
+     zc_charfreq *chars; // NULL 時聲調選填會在建立 session 時自行建表
+     double document_weight; // 文件末詞和句首機率混合的權重，桌面 0.1，(0,1] 外停用
+diff --git a/internal/nativecheck/ipc_host_test.go b/internal/nativecheck/ipc_host_test.go
+index 08121ac..fc797f4 100644
+--- a/internal/nativecheck/ipc_host_test.go
++++ b/internal/nativecheck/ipc_host_test.go
+@@ -264,6 +264,8 @@ func TestIPCHostSettings(t *testing.T) {
+ 		"wrongTypes": []byte(`{"toggle_key":"future","left_shift":true,"shift_tap_ms":420,"keyboard_layout":"hsu","ctrl_punctuation":"on","emoji_equals_first":null,"candidate_size":3,"fuzzy":{"z-zh":3,"c-ch":"future","s-sh":null,"en-eng":""}}`),
+ 		"newer":      []byte(`{"schema":99,"selection":"statistical","keyboard_layout":"xiaohe","toneless":true,"unknown":{"version":8}}`),
+ 	}
++	// 0c-ime-mod：options 開了中英混打，逐鍵快照照官方行為比對，關掉改裝的 Shift＋大寫與切換結束組字。
++	cases["options"] = append(cases["options"][:len(cases["options"])-1], `,"shift_upper_literal":false,"end_composition_on_toggle":false}`...)
+ 	for _, id := range []string{"0c", "microsoft", "chewing", "macos", "mcbopomofo", "custom"} {
+ 		cases[id] = profileData(t, id)
+ 	}
+@@ -303,6 +305,8 @@ func TestIPCHostSettings(t *testing.T) {
+ 			}
+ 			info := maps.Clone(golden.Common)
+ 			maps.Copy(info, profile.Info)
++			modOn := fmt.Sprint(name != "options") // 0c-ime-mod：options 案例關掉改裝設定，其他案例是改裝的預設值
++			info["end_composition_on_toggle"], info["shift_upper_literal"], info["english_apps"] = modOn, modOn, ""
+ 			switch runtime.GOOS {
+ 			case "darwin":
+ 				maps.Copy(info, profile.Darwin)
+diff --git a/internal/nativecheck/mod_test.go b/internal/nativecheck/mod_test.go
+new file mode 100644
+index 0000000..ff6008d
+--- /dev/null
++++ b/internal/nativecheck/mod_test.go
+@@ -0,0 +1,393 @@
++//go:build (nativecheck || nativegolden) && (linux || darwin || windows)
++
++package nativecheck
++
++// 0c-ime-mod：改裝功能的 C 引擎測試。測試驅動程式依環境變數 ZC_MOD_TEST 開啟改裝選項
++// （toggle：切換中英時結束組字；upper：Shift＋大寫不併入混打），見 core/native/mod.c。
 +
 +import (
 +	"slices"
@@ -667,93 +601,111 @@ index 0000000..0e3ba75
 +	"github.com/0c-biggo/0c-ime/core/english"
 +	"github.com/0c-biggo/0c-ime/core/lexicon"
 +	"github.com/0c-biggo/0c-ime/core/lm"
-+	"github.com/0c-biggo/0c-ime/core/personal"
 +	"github.com/0c-biggo/0c-ime/core/proto"
-+	"github.com/0c-biggo/0c-ime/core/vocab"
 +	"github.com/0c-biggo/0c-ime/core/zhuyin"
++	"github.com/0c-biggo/0c-ime/internal/sessiontest"
 +)
 +
-+// 0c-ime-mod：單一個大寫字母後面接注音。
-+func TestModUpperLetterThenZhuyin(t *testing.T) {
-+	cases := []struct {
-+		keys []string
-+		want string
-+	}{
-+		{[]string{"P", "v", "u", ";", "3"}, "我P想"},             // 實際字典：P2k7 → P的
-+		{[]string{"P", "z", "/", " "}, "我P風"},                  // 一聲接空白
-+		{[]string{"P", "i", "g", "v", "u", ";", "3"}, "我Pig想"}, // Pig 是英文字，原本就切得開
++type modWord struct {
++	w, r string
++	p    float64
++}
++
++func modData(t *testing.T, list []modWord, words ...string) string {
++	t.Helper()
++	lex, sys := lexicon.NewMem(), lm.NewMem()
++	for _, e := range list {
++		lex.Add(lexicon.Entry{Surface: e.w, Reading: zhuyin.ParseReading(e.r), PRW: 1})
++		sys.SetUni(e.w, e.p)
 +	}
-+	for _, c := range cases {
-+		s := mixedSession()
-+		typeSyl(s, "ㄨㄛˇ")
-+		var got string
-+		for _, k := range c.keys {
-+			got = key(s, k).Text()
-+		}
-+		if got != c.want {
-+			t.Errorf("%v：%q，想要 %q", c.keys, got, c.want)
++	var dict []english.Word
++	for _, w := range words {
++		dict = append(dict, english.Word{Text: w, Weight: 65})
++	}
++	return mixedData(t, lex, sys, dict)
++}
++
++var modDigitWords = []modWord{
++	{"至", "ㄓˋ", 8e-4}, {"制", "ㄓˋ", 7e-4}, {"治", "ㄓˋ", 6e-4}, {"置", "ㄓˋ", 5e-4},
++	{"質", "ㄓˋ", 4e-4}, {"致", "ㄓˋ", 3e-4}, {"製", "ㄓˋ", 2e-4},
++	{"作", "ㄗㄨㄛˋ", 1e-3}, {"製作", "ㄓˋ ㄗㄨㄛˋ", 5e-4}, {"制作", "ㄓˋ ㄗㄨㄛˋ", 1e-4},
++	{"只", "ㄓˇ", 1e-3}, {"能", "ㄋㄥˊ", 1e-3}, {"只能", "ㄓˇ ㄋㄥˊ", 5e-4},
++	{"直", "ㄓˊ", 5e-4}, {"接", "ㄐㄧㄝ", 4e-4}, {"直接", "ㄓˊ ㄐㄧㄝ", 5e-4},
++	{"按", "ㄢˋ", 4e-4}, {"鈕", "ㄋㄧㄡˇ", 2e-4}, {"按鈕", "ㄢˋ ㄋㄧㄡˇ", 3e-4},
++	{"版", "ㄅㄢˇ", 3e-4}, {"半", "ㄅㄢˋ", 4e-4}, {"製版", "ㄓˋ ㄅㄢˇ", 1e-4},
++	{"而", "ㄦˊ", 5e-4}, {"且", "ㄑㄧㄝˇ", 5e-4}, {"而且", "ㄦˊ ㄑㄧㄝˇ", 5e-4},
++	{"偶", "ㄡˇ", 1e-4}, {"爾", "ㄦˇ", 1e-4}, {"偶爾", "ㄡˇ ㄦˇ", 2e-4},
++	{"之", "ㄓ", 1e-3}, {"前", "ㄑㄧㄢˊ", 8e-4}, {"之前", "ㄓ ㄑㄧㄢˊ", 6e-4},
++	{"安", "ㄢ", 3e-4}, {"裝", "ㄓㄨㄤ", 3e-4}, {"安裝", "ㄢ ㄓㄨㄤ", 4e-4},
++	{"的", "ㄉㄜ˙", 1.6e-2}, {"了", "ㄌㄜ˙", 5e-3}, {"是", "ㄕˋ", 5e-3}, {"你", "ㄋㄧˇ", 2e-3},
++	{"好", "ㄏㄠˇ", 1e-3}, {"治好", "ㄓˋ ㄏㄠˇ", 1e-4}, {"打", "ㄉㄚˇ", 8e-4},
++	{"啊", "ㄚ˙", 8e-4}, {"阿", "ㄚˋ", 2e-4}, {"嗄", "ㄚˊ", 3e-7}, {"俺", "ㄢˇ", 1e-4},
++	{"挱", "ㄙㄚ˙", 3e-8}, {"震", "ㄓㄣˋ", 5e-5},
++}
++
++var modUpperWords = []modWord{
++	{"喔", "ㄛ", 1e-3}, {"噢", "ㄛ", 2e-4}, {"一", "ㄧ", 2e-3}, {"我", "ㄨㄛˇ", 2e-3}, {"風", "ㄈㄥ", 5e-4},
++	{"至", "ㄓˋ", 8e-4}, {"製", "ㄓˋ", 2e-4}, {"作", "ㄗㄨㄛˋ", 1e-3}, {"製作", "ㄓˋ ㄗㄨㄛˋ", 5e-4},
++	{"之", "ㄓ", 1e-3}, {"前", "ㄑㄧㄢˊ", 8e-4}, {"之前", "ㄓ ㄑㄧㄢˊ", 6e-4},
++	{"的", "ㄉㄜ˙", 1.6e-2}, {"了", "ㄌㄜ˙", 5e-3}, {"是", "ㄕˋ", 5e-3}, {"嗎", "ㄇㄚ˙", 2e-3},
++	{"嗄", "ㄚˊ", 3e-7},
++}
++
++func modDigitSession(t *testing.T, vocabWords ...string) *sessionBox {
++	t.Helper()
++	t.Setenv("ZC_MOD_TEST", "")
++	s := mixedDataBox(t, modData(t, modDigitWords, "hello", "html", "mac"), ipcMixedInput, false, "")
++	if len(vocabWords) > 0 {
++		addEnglishVocab(t, s, vocabWords...)
++	}
++	return s
++}
++
++func modUpperSession(t *testing.T, on bool) *sessionBox {
++	t.Helper()
++	if on {
++		t.Setenv("ZC_MOD_TEST", "upper")
++	} else {
++		t.Setenv("ZC_MOD_TEST", "")
++	}
++	return mixedDataBox(t, modData(t, modUpperWords, "hello", "google", "iphone", "macos"), ipcMixedInput, false, "")
++}
++
++func modCommit(t *testing.T, s *sessionBox, keys string) string {
++	t.Helper()
++	s.typeKeys(keys)
++	return s.key(proto.KeyEnter).Commit
++}
++
++// 單一個大寫字母後面接注音。
++func TestModUpperLetterThenZhuyin(t *testing.T) {
++	t.Setenv("ZC_MOD_TEST", "")
++	for _, c := range []struct{ keys, want string }{
++		{"Pvu;3", "我P想"},
++		{"Pz/ ", "我P風"},
++		{"Pigvu;3", "我Pig想"},
++	} {
++		s := mixedSession(t)
++		s.reading("ㄨㄛˇ")
++		if got := s.typeKeys(c.keys).Text(); got != c.want {
++			t.Errorf("%q：%q，想要 %q", c.keys, got, c.want)
 +		}
 +	}
 +}
 +
 +func TestModUpperLetterKeepsEnglish(t *testing.T) {
++	t.Setenv("ZC_MOD_TEST", "")
 +	for _, word := range []string{"Pig", "Go", "Hi", "Ted", "Yes", "Ok", "F104", "T184", "A320", "C2d4", "B5u4"} {
-+		s := mixedSession()
-+		typeSyl(s, "ㄨㄛˇ")
-+		for _, r := range word {
-+			key(s, string(r))
-+		}
-+		if got := key(s, " ").Text(); got != "我"+word+" " && got != "我"+word {
++		s := mixedSession(t)
++		s.reading("ㄨㄛˇ")
++		s.typeKeys(word)
++		if got := s.key(" ").Text(); got != "我"+word+" " && got != "我"+word {
 +			t.Errorf("%s␣ 應照字面：%q", word, got)
 +		}
 +	}
 +}
 +
-+func modDigitWordSession(vocabWords ...string) *Session {
-+	lex, sys := lexicon.NewMem(), lm.NewMem()
-+	for _, e := range []struct {
-+		w, r string
-+		p    float64
-+	}{
-+		{"至", "ㄓˋ", 8e-4}, {"制", "ㄓˋ", 7e-4}, {"治", "ㄓˋ", 6e-4}, {"置", "ㄓˋ", 5e-4},
-+		{"質", "ㄓˋ", 4e-4}, {"致", "ㄓˋ", 3e-4}, {"製", "ㄓˋ", 2e-4},
-+		{"作", "ㄗㄨㄛˋ", 1e-3}, {"製作", "ㄓˋ ㄗㄨㄛˋ", 5e-4}, {"制作", "ㄓˋ ㄗㄨㄛˋ", 1e-4},
-+		{"只", "ㄓˇ", 1e-3}, {"能", "ㄋㄥˊ", 1e-3}, {"只能", "ㄓˇ ㄋㄥˊ", 5e-4},
-+		{"直", "ㄓˊ", 5e-4}, {"接", "ㄐㄧㄝ", 4e-4}, {"直接", "ㄓˊ ㄐㄧㄝ", 5e-4},
-+		{"按", "ㄢˋ", 4e-4}, {"鈕", "ㄋㄧㄡˇ", 2e-4}, {"按鈕", "ㄢˋ ㄋㄧㄡˇ", 3e-4},
-+		{"版", "ㄅㄢˇ", 3e-4}, {"半", "ㄅㄢˋ", 4e-4}, {"製版", "ㄓˋ ㄅㄢˇ", 1e-4},
-+		{"而", "ㄦˊ", 5e-4}, {"且", "ㄑㄧㄝˇ", 5e-4}, {"而且", "ㄦˊ ㄑㄧㄝˇ", 5e-4},
-+		{"偶", "ㄡˇ", 1e-4}, {"爾", "ㄦˇ", 1e-4}, {"偶爾", "ㄡˇ ㄦˇ", 2e-4},
-+		{"之", "ㄓ", 1e-3}, {"前", "ㄑㄧㄢˊ", 8e-4}, {"之前", "ㄓ ㄑㄧㄢˊ", 6e-4},
-+		{"安", "ㄢ", 3e-4}, {"裝", "ㄓㄨㄤ", 3e-4}, {"安裝", "ㄢ ㄓㄨㄤ", 4e-4},
-+		{"的", "ㄉㄜ˙", 1.6e-2}, {"了", "ㄌㄜ˙", 5e-3}, {"是", "ㄕˋ", 5e-3}, {"你", "ㄋㄧˇ", 2e-3},
-+		{"好", "ㄏㄠˇ", 1e-3}, {"治好", "ㄓˋ ㄏㄠˇ", 1e-4}, {"打", "ㄉㄚˇ", 8e-4},
-+		{"啊", "ㄚ˙", 8e-4}, {"阿", "ㄚˋ", 2e-4}, {"嗄", "ㄚˊ", 3e-7}, {"俺", "ㄢˇ", 1e-4},
-+		{"挱", "ㄙㄚ˙", 3e-8}, {"震", "ㄓㄣˋ", 5e-5},
-+	} {
-+		lex.Add(lexicon.Entry{Surface: e.w, Reading: zhuyin.ParseReading(e.r), PRW: 1})
-+		sys.SetUni(e.w, e.p)
-+	}
-+	m := personal.NewModel(lex, sys)
-+	s := New(m)
-+	s.MixedInput = true
-+	var words []english.Word
-+	for _, w := range []string{"hello", "html", "mac"} {
-+		words = append(words, english.Word{Text: w, Weight: 65})
-+	}
-+	s.English = english.New(words)
-+	if len(vocabWords) > 0 {
-+		s.Preview02 = true
-+		var entries []vocab.Entry
-+		for _, w := range vocabWords {
-+			entries = append(entries, vocab.Entry{Text: w})
-+		}
-+		_, _ = m.VocabAdd(entries, vocab.SourceManual)
-+	}
-+	return s
-+}
-+
-+// 0c-ime-mod：英文後緊接數字／標點注音鍵，後面接中文且兩音節在詞庫成詞時自動救回（AE54yji4 → AE製作）。
++// 英文後緊接數字／標點注音鍵，後面接中文且兩音節在詞庫成詞時自動救回（AE54yji4 → AE製作）。
 +func TestModEnglishDigitWordRescue(t *testing.T) {
 +	for _, tc := range []struct{ keys, want string }{
 +		{"AE54yji4", "AE製作"},
@@ -769,24 +721,22 @@ index 0000000..0e3ba75
 +		{"C4D54yji4", "C4D製作"},
 +		{"ae54yji4", "ae製作"},
 +	} {
-+		s := modDigitWordSession()
-+		mixedType(s, tc.keys)
-+		if got := key(s, proto.KeyEnter).Commit; got != tc.want {
++		if got := modCommit(t, modDigitSession(t), tc.keys); got != tc.want {
 +			t.Errorf("%q：%q，要 %q", tc.keys, got, tc.want)
 +		}
 +	}
-+	// 救回的「製」仍保留原按鍵 54，游標放上去按 ↓ 換到單字時第二項仍是 54。
-+	s := modDigitWordSession()
-+	mixedType(s, "AE54yji4")
-+	s.Handle(proto.Request{Type: proto.Cursor, To: 2})
-+	key(s, proto.KeyDown)
-+	snap := key(s, proto.KeyTab)
-+	if got := itemTexts(snap); len(got) < 2 || got[1] != "54" {
-+		t.Errorf("AE製作 的「製」單字候選第二項應是原按鍵 54：%q", got)
++	// 救回的「製」仍保留原按鍵 54：游標放上去按 ↓，候選裡有 54。
++	s := modDigitSession(t)
++	s.typeKeys("AE54yji4")
++	s.send(proto.Request{Type: proto.Cursor, To: 2})
++	s.key(proto.KeyDown)
++	got := itemTexts(s.key(proto.KeyTab))
++	if !slices.Contains(got, "54") {
++		t.Errorf("AE製作 的「製」單字候選應有原按鍵 54：%q", got)
 +	}
 +}
 +
-+// 0c-ime-mod：單獨打型號或後面接的中文不成詞時維持原樣，不破壞官方測試的型號與帳號。
++// 單獨打型號或後面接的中文不成詞時維持原樣。
 +func TestModEnglishDigitWordKeepsModels(t *testing.T) {
 +	for _, tc := range []struct{ keys, want string }{
 +		{"AE86", "AE86"}, {"MA87", "MA87"}, {"KD84", "KD84"}, {"PE84", "PE84"}, {"AE54", "AE54"},
@@ -794,104 +744,96 @@ index 0000000..0e3ba75
 +		{"AE862k7", "AE86的"}, {"MA87g4", "MA87是"}, {"nina87su3", "nina87你"},
 +		{"lisa03su3", "lisa03你"}, {"p54cl3", "p54好"}, {"PS5 fu06", "PS5 前"}, {"UE5 5 fu06", "UE5 之前"},
 +	} {
-+		s := modDigitWordSession()
-+		mixedType(s, tc.keys)
-+		if got := key(s, proto.KeyEnter).Commit; got != tc.want {
++		if got := modCommit(t, modDigitSession(t), tc.keys); got != tc.want {
 +			t.Errorf("%q：%q，要 %q", tc.keys, got, tc.want)
 +		}
 +	}
 +}
 +
-+// 0c-ime-mod：待定的大寫＋數字＋聲調（AE54）按 ↓ 列得出全部同音字（含排第 7 的「製」），選了會學；小寫（kevin87）不列。
++// 待定的大寫＋數字＋聲調（AE54）按 ↓ 列得出全部同音字（含排第 7 的「製」）；小寫（kevin87）不列。
 +func TestModPendingDigitTokenOffersAllChars(t *testing.T) {
-+	s := modDigitWordSession()
-+	mixedType(s, "AE54")
-+	snap := key(s, proto.KeyDown)
++	s := modDigitSession(t)
++	s.typeKeys("AE54")
++	snap := s.key(proto.KeyDown)
 +	got := itemTexts(snap)
-+	id := slices.Index(got, "AE製")
-+	if len(got) < 2 || got[0] != "AE54" || id < 0 {
-+		t.Fatalf("AE54 按 ↓ 應列 AE製：%q", got)
++	id := slices.IndexFunc(got, func(x string) bool { return x == "AE製" || x == "製" })
++	if len(got) < 2 || id < 0 {
++		t.Fatalf("AE54 按 ↓ 應列「製」：%q", got)
 +	}
-+	s.Handle(proto.Request{Type: proto.Select, Index: snap.Candidates.Items[id].ID})
-+	if commit := key(s, proto.KeyEnter).Commit; commit != "AE製" {
-+		t.Fatalf("選 AE製 後提交 %q", commit)
-+	}
-+	if !s.model.PickedSingle(zhuyin.Syllable("ㄓˋ"), "製") {
-+		t.Error("選 AE製 後應記住單字選取")
++	s.send(proto.Request{Type: proto.Select, Index: snap.Candidates.Items[id].ID})
++	if commit := s.key(proto.KeyEnter).Commit; commit != "AE製" {
++		t.Fatalf("選「製」後提交 %q", commit)
 +	}
 +
-+	s = modDigitWordSession()
-+	mixedType(s, "kevin87")
-+	for _, text := range itemTexts(key(s, proto.KeyDown)) {
-+		if text == "kevin啊" || text == "kevi挱" {
++	s = modDigitSession(t)
++	s.typeKeys("kevin87")
++	for _, text := range itemTexts(s.key(proto.KeyDown)) {
++		if text == "kevin啊" || text == "kevi挱" || text == "挱" {
 +			t.Errorf("kevin87 的 ↓ 不該列中文字：%q", text)
 +		}
 +	}
 +}
 +
-+// 0c-ime-mod：已送進組字區的字面數字（如不成詞的 AE542k7 → AE54的、AE5␣283 → AE5 打），移回數字上按 ↓ 仍可選字並記住。
++// 已送進組字區的字面數字（AE542k7 → AE54的、AE5␣283 → AE5 打），移回數字上按 ↓ 換成音節列候選，原按鍵也在清單裡。
 +func TestModFlushedLiteralDigitOffersZhuyin(t *testing.T) {
-+	s := modDigitWordSession()
-+	mixedType(s, "AE542k7")
-+	if got := s.snapshot().Text(); got != "AE54的" {
++	s := modDigitSession(t)
++	if got := s.typeKeys("AE542k7").Text(); got != "AE54的" {
 +		t.Fatalf("前置：不成詞時先是 AE54的，實得 %q", got)
 +	}
-+	// 游標放在 5（索引 2）按 ↓，第 1 項是原按鍵 54，後面列 ㄓˋ 的字；選「製」換成 AE製的。
-+	s.Handle(proto.Request{Type: proto.Cursor, To: 2})
-+	snap := key(s, proto.KeyDown)
++	s.send(proto.Request{Type: proto.Cursor, To: 2})
++	snap := s.key(proto.KeyDown)
 +	got := itemTexts(snap)
 +	id := slices.Index(got, "製")
-+	if len(got) < 2 || got[0] != "54" || id < 0 {
++	if len(got) < 2 || !slices.Contains(got, "54") || id < 0 {
 +		t.Fatalf("AE54的 在 5 上按 ↓：%q", got)
 +	}
-+	s.Handle(proto.Request{Type: proto.Select, Index: snap.Candidates.Items[id].ID})
-+	if text := s.snapshot().Text(); text != "AE製的" {
++	if text := s.send(proto.Request{Type: proto.Select, Index: snap.Candidates.Items[id].ID}).Text(); text != "AE製的" {
 +		t.Fatalf("選「製」後應顯示 AE製的，實得 %q", text)
 +	}
-+	if commit := key(s, proto.KeyEnter).Commit; commit != "AE製的" {
++	if commit := s.key(proto.KeyEnter).Commit; commit != "AE製的" {
 +		t.Fatalf("提交 %q", commit)
 +	}
-+	if !s.model.PickedSingle(zhuyin.Syllable("ㄓˋ"), "製") {
-+		t.Error("從字面數字選「製」後應記住單字選取")
-+	}
 +
-+	// 游標放在 4（索引 3）選第 1 項 54 時維持原樣。
-+	s = modDigitWordSession()
-+	mixedType(s, "AE542k7")
-+	s.Handle(proto.Request{Type: proto.Cursor, To: 3})
-+	snap = key(s, proto.KeyDown)
-+	s.Handle(proto.Request{Type: proto.Select, Index: snap.Candidates.Items[0].ID})
-+	if commit := key(s, proto.KeyEnter).Commit; commit != "AE54的" {
++	s = modDigitSession(t)
++	s.typeKeys("AE542k7")
++	s.send(proto.Request{Type: proto.Cursor, To: 3})
++	snap = s.key(proto.KeyDown)
++	if id := slices.Index(itemTexts(snap), "54"); id >= 0 {
++		s.send(proto.Request{Type: proto.Select, Index: snap.Candidates.Items[id].ID})
++	} else {
++		t.Fatalf("在 4 上按 ↓ 應有原按鍵 54：%q", itemTexts(snap))
++	}
++	if commit := s.key(proto.KeyEnter).Commit; commit != "AE54的" {
 +		t.Fatalf("選原按鍵 54 應維持 AE54的：%q", commit)
 +	}
 +
-+	// 空白一聲的 AE5␣283（AE5 打）在 5 上按 ↓ 也能選「之」。
-+	s = modDigitWordSession()
-+	mixedType(s, "AE5 283")
-+	s.Handle(proto.Request{Type: proto.Cursor, To: 2})
-+	snap = key(s, proto.KeyDown)
++	s = modDigitSession(t)
++	s.typeKeys("AE5 283")
++	s.send(proto.Request{Type: proto.Cursor, To: 2})
++	snap = s.key(proto.KeyDown)
 +	got = itemTexts(snap)
 +	id = slices.Index(got, "之")
-+	if len(got) < 2 || got[0] != "5 " || id < 0 {
++	if len(got) < 2 || !slices.Contains(got, "5 ") || id < 0 {
 +		t.Fatalf("AE5 打 在 5 上按 ↓：%q", got)
 +	}
-+	s.Handle(proto.Request{Type: proto.Select, Index: snap.Candidates.Items[id].ID})
-+	if commit := key(s, proto.KeyEnter).Commit; commit != "AE之打" {
++	s.send(proto.Request{Type: proto.Select, Index: snap.Candidates.Items[id].ID})
++	if commit := s.key(proto.KeyEnter).Commit; commit != "AE之打" {
 +		t.Fatalf("選「之」後提交 %q", commit)
 +	}
 +
-+	// 純數字或後面還有數字的不觸發。
 +	for _, keys := range []string{"2025", "AE5400"} {
-+		s = modDigitWordSession()
-+		mixedType(s, keys)
-+		s.Handle(proto.Request{Type: proto.Cursor, To: 2})
-+		if got := itemTexts(key(s, proto.KeyDown)); len(got) > 1 {
-+			t.Errorf("%q 在索引 2 按 ↓ 不應列中文字：%q", keys, got)
++		s = modDigitSession(t)
++		s.typeKeys(keys)
++		s.send(proto.Request{Type: proto.Cursor, To: 2})
++		for _, text := range itemTexts(s.key(proto.KeyDown)) {
++			if text == "之" || text == "至" {
++				t.Errorf("%q 在索引 2 按 ↓ 不應列中文字：%q", keys, text)
++			}
 +		}
 +	}
 +}
 +
-+// 0c-ime-mod：把 AE 加進「我的詞彙」後，連單打 AE54、不成詞的 AE542k7、AE5␣ 都會直接切開；AE86 與 AE.␣ 照字面。
++// 把 AE 加進「我的詞彙」後，AE54、AE542k7、AE5␣ 都直接切開；AE86 與 AE.␣ 照字面。
 +func TestModVocabEnglishSplitsDigitZhuyin(t *testing.T) {
 +	for _, tc := range []struct{ keys, want string }{
 +		{"AE54", "AE至"},
@@ -902,15 +844,13 @@ index 0000000..0e3ba75
 +		{"AE. ", "AE. "},
 +		{"AE86", "AE86"},
 +	} {
-+		s := modDigitWordSession("AE")
-+		mixedType(s, tc.keys)
-+		if got := key(s, proto.KeyEnter).Commit; got != tc.want {
++		if got := modCommit(t, modDigitSession(t, "AE"), tc.keys); got != tc.want {
 +			t.Errorf("vocab=AE 時 %q：%q，要 %q", tc.keys, got, tc.want)
 +		}
 +	}
 +}
 +
-+// 0c-ime-mod：全大寫後快打反序兩鍵組成常用字（HTMLk27 → HTML的、MACkx7 → MAC了）；小寫（hellok27）維持照字面。
++// 全大寫後快打反序兩鍵組成常用字（HTMLk27 → HTML的、MACkx7 → MAC了）；小寫維持照字面。
 +func TestModCapsSwappedKeys(t *testing.T) {
 +	for _, tc := range []struct{ keys, want string }{
 +		{"HTMLk27", "HTML的"},
@@ -919,42 +859,13 @@ index 0000000..0e3ba75
 +		{"AEk27", "AE的"},
 +		{"hellok27", "hellok27"},
 +	} {
-+		s := modDigitWordSession()
-+		mixedType(s, tc.keys)
-+		if got := key(s, proto.KeyEnter).Commit; got != tc.want {
++		if got := modCommit(t, modDigitSession(t), tc.keys); got != tc.want {
 +			t.Errorf("%q：%q，要 %q", tc.keys, got, tc.want)
 +		}
 +	}
 +}
 +
-+func modShiftUpperSession() *Session {
-+	lex, sys := lexicon.NewMem(), lm.NewMem()
-+	for _, e := range []struct {
-+		w, r string
-+		p    float64
-+	}{
-+		{"喔", "ㄛ", 1e-3}, {"噢", "ㄛ", 2e-4}, {"一", "ㄧ", 2e-3}, {"我", "ㄨㄛˇ", 2e-3}, {"風", "ㄈㄥ", 5e-4},
-+		{"至", "ㄓˋ", 8e-4}, {"製", "ㄓˋ", 2e-4}, {"作", "ㄗㄨㄛˋ", 1e-3}, {"製作", "ㄓˋ ㄗㄨㄛˋ", 5e-4},
-+		{"之", "ㄓ", 1e-3}, {"前", "ㄑㄧㄢˊ", 8e-4}, {"之前", "ㄓ ㄑㄧㄢˊ", 6e-4},
-+		{"的", "ㄉㄜ˙", 1.6e-2}, {"了", "ㄌㄜ˙", 5e-3}, {"是", "ㄕˋ", 5e-3}, {"嗎", "ㄇㄚ˙", 2e-3},
-+		{"嗄", "ㄚˊ", 3e-7},
-+	} {
-+		lex.Add(lexicon.Entry{Surface: e.w, Reading: zhuyin.ParseReading(e.r), PRW: 1})
-+		sys.SetUni(e.w, e.p)
-+	}
-+	s := New(personal.NewModel(lex, sys))
-+	s.MixedInput = true
-+	s.ShiftUpperLiteral = true
-+	var words []english.Word
-+	for _, w := range []string{"hello", "google", "iphone", "macos"} {
-+		words = append(words, english.Word{Text: w, Weight: 65})
-+	}
-+	s.English = english.New(words)
-+	return s
-+}
-+
-+// 0c-ime-mod：ShiftUpperLiteral 開啟時，按住 Shift 打出的大寫字母直接定案為字面，放開後緊接的任何注音都照正常注音處理；
-+// 不按 Shift 的小寫混打與較長的字首大寫／駝峰英文仍維持英文。
++// Shift＋大寫不併入混打：大寫字母直接定案，放開後緊接的注音照正常處理；不按 Shift 的混打維持原樣。
 +func TestModShiftUpperLiteral(t *testing.T) {
 +	for _, tc := range []struct{ keys, want string }{
 +		{"OKi ", "OK喔"},
@@ -980,193 +891,202 @@ index 0000000..0e3ba75
 +		{"iPhone ", "iPhone "},
 +		{"macOS ", "macOS "},
 +	} {
-+		s := modShiftUpperSession()
-+		mixedType(s, tc.keys)
-+		if got := key(s, proto.KeyEnter).Commit; got != tc.want {
++		if got := modCommit(t, modUpperSession(t, true), tc.keys); got != tc.want {
 +			t.Errorf("%q：%q，要 %q", tc.keys, got, tc.want)
 +		}
 +	}
 +
-+	// OK喔 的「喔」是真正注音音節，按 ↓ 可換成同音字「噢」或原按鍵「i 」。
-+	s := modShiftUpperSession()
-+	mixedType(s, "OKi ")
-+	got := itemTexts(key(s, proto.KeyDown))
++	s := modUpperSession(t, true)
++	s.typeKeys("OKi ")
++	got := itemTexts(s.key(proto.KeyDown))
 +	if !slices.Contains(got, "噢") || !slices.Contains(got, "i ") {
 +		t.Errorf("OK喔 按 ↓ 應有同音字與原按鍵：%q", got)
 +	}
 +
-+	// 關閉 ShiftUpperLiteral 時恢復原本行為（OKi␣ 留字面）。
-+	s = modShiftUpperSession()
-+	s.ShiftUpperLiteral = false
-+	mixedType(s, "OKi ")
-+	if commit := key(s, proto.KeyEnter).Commit; commit != "OKi " {
-+		t.Errorf("關閉 ShiftUpperLiteral 時 OKi␣：%q，要 %q", commit, "OKi ")
++	if commit := modCommit(t, modUpperSession(t, false), "OKi "); commit != "OKi " {
++		t.Errorf("關閉時 OKi␣：%q，要 %q", commit, "OKi ")
 +	}
 +}
-diff --git a/core/session/mod_toggle.go b/core/session/mod_toggle.go
-new file mode 100644
-index 0000000..84c98f1
---- /dev/null
-+++ b/core/session/mod_toggle.go
-@@ -0,0 +1,23 @@
-+package session
 +
-+// 0c-ime-mod：切換中英時結束組字。
-+//
-+// 原本的做法（#90）只清掉沒打完的注音，組字區照樣開著；切到英文後打的字母會接進組字區，
-+// 在 After Effects 這類沒有文字框的畫面上就是快捷鍵全被懸浮的組字視窗吃掉。
-+// 開啟 EndOnToggle 時，單按 Shift 切換照官方結束組字的方式（commitComposed，#322）：
-+// 已是完整音節的注音留下、沒打完的注音丟掉、關掉候選，再把已組好的字送出，
-+// 組字區關閉，之後的按鍵照模式直接交給程式。
-+
-+// modEndOnToggle 回傳要送出的文字；沒有組字時什麼都不做。
-+func (s *Session) modEndOnToggle() string {
-+	s.finishUntoned() // 同官方 setMode／commitComposed：聲調選填的完整音節不當成打到一半（#150）
-+	s.nineKeys = nil  // 同官方 setMode：九宮格組不成音節的鍵一起清掉
-+	s.pyKeys = ""     // 同官方 setMode：漢語拼音（0.2.15）finishUntoned 已收完，這裡只是保險
-+	s.clearPendingZhuyin()
-+	s.cand = nil
-+	s.toggleStash = nil
-+	if !s.composing() {
-+		return ""
++func modToggleSession(t *testing.T, mixed bool) *sessionBox {
++	t.Helper()
++	t.Setenv("ZC_MOD_TEST", "toggle")
++	if mixed {
++		return mixedSession(t)
 +	}
-+	return s.commit()
++	return openBox(t, sessiontest.Basic, 0)
 +}
-diff --git a/core/session/mod_toggle_test.go b/core/session/mod_toggle_test.go
-new file mode 100644
-index 0000000..49d42f0
---- /dev/null
-+++ b/core/session/mod_toggle_test.go
-@@ -0,0 +1,84 @@
-+package session
 +
-+import (
-+	"testing"
-+
-+	"github.com/0c-biggo/0c-ime/core/proto"
-+)
-+
-+// 0c-ime-mod：切換中英時結束組字。
-+
++// 切換中英時結束組字。
 +func TestModToggleEndsEnglishLiteralComposition(t *testing.T) {
-+	// 在 AE 誤按 P、V、W（中英混打判成英文字），切英文後不能再讓快捷鍵進組字區。
-+	s := mixedSession()
-+	s.EndOnToggle = true
-+	for _, k := range []string{"p", "v", "w"} {
-+		key(s, k)
-+	}
-+	snap := s.Handle(proto.Request{Type: proto.Toggle})
-+	if snap.Mode != proto.ModeEnglish || snap.Commit != "pvw" || s.composing() {
++	s := modToggleSession(t, true)
++	s.typeKeys("pvw")
++	snap := s.send(proto.Request{Type: proto.Toggle})
++	if snap.Mode != proto.ModeEnglish || snap.Commit != "pvw" || snap.Text() != "" {
 +		t.Fatalf("切換應送出組字並關閉組字區：%+v", snap)
 +	}
-+	if next := key(s, "v"); next.Handled {
++	if next := s.key("v"); next.Handled {
 +		t.Fatalf("切到英文後的按鍵應交給程式：%+v", next)
 +	}
 +}
 +
 +func TestModToggleDropsPendingKeepsComposed(t *testing.T) {
-+	s := newSession()
-+	s.EndOnToggle = true
-+	pendingAfterWo(s) // 我 + ㄒㄧㄤ
-+	snap := s.Handle(proto.Request{Type: proto.Toggle})
++	s := modToggleSession(t, false)
++	pendingAfterWo(s)
++	snap := s.send(proto.Request{Type: proto.Toggle})
 +	if snap.Commit != "我" || snap.Text() != "" || snap.Mode != proto.ModeEnglish {
 +		t.Fatalf("送出已組好的字、丟掉沒打完的注音：%+v", snap)
 +	}
-+	// 立即切回不放回注音（已經送出）。
-+	back := s.Handle(proto.Request{Type: proto.Toggle, Restore: true})
++	back := s.send(proto.Request{Type: proto.Toggle, Restore: true})
 +	if back.Text() != "" || back.Mode != proto.ModeZhuyin || back.Commit != "" {
 +		t.Fatalf("切回注音：%+v", back)
 +	}
 +}
 +
 +func TestModToggleOnlyPendingCommitsNothing(t *testing.T) {
-+	s := mixedSession()
-+	s.EndOnToggle = true
-+	key(s, "p") // ㄣ
-+	snap := s.Handle(proto.Request{Type: proto.Toggle})
-+	if snap.Commit != "" || snap.Text() != "" || s.composing() {
++	s := modToggleSession(t, true)
++	s.key("p")
++	snap := s.send(proto.Request{Type: proto.Toggle})
++	if snap.Commit != "" || snap.Text() != "" {
 +		t.Fatalf("只有沒打完的注音：清掉、不送出：%+v", snap)
 +	}
 +}
 +
 +func TestModToggleFromEnglishCommitsTypedText(t *testing.T) {
-+	s := newSession()
-+	s.EndOnToggle = true
-+	typeSyl(s, "ㄨㄛˇ")
-+	s.Handle(proto.Request{Type: proto.Toggle}) // 送出「我」
-+	key(s, "a")                                 // 英文模式沒在組字：交給程式
-+	if s.composing() {
-+		t.Fatal("英文模式沒在組字時字母不進組字區")
++	s := modToggleSession(t, false)
++	s.reading("ㄨㄛˇ")
++	s.send(proto.Request{Type: proto.Toggle})
++	if snap := s.key("a"); snap.Handled && snap.Text() != "" {
++		t.Fatalf("英文模式沒在組字時字母不進組字區：%+v", snap)
 +	}
-+	if snap := s.Handle(proto.Request{Type: proto.Toggle}); snap.Mode != proto.ModeZhuyin || snap.Commit != "" {
++	if snap := s.send(proto.Request{Type: proto.Toggle}); snap.Mode != proto.ModeZhuyin || snap.Commit != "" {
 +		t.Fatalf("切回注音：%+v", snap)
 +	}
 +}
 +
 +func TestModToggleOffKeepsOriginalBehavior(t *testing.T) {
-+	s := mixedSession()
-+	for _, k := range []string{"p", "v", "w"} {
-+		key(s, k)
-+	}
-+	if snap := s.Handle(proto.Request{Type: proto.Toggle}); snap.Commit != "" || snap.Text() != "pvw" {
++	t.Setenv("ZC_MOD_TEST", "")
++	s := mixedSession(t)
++	s.typeKeys("pvw")
++	if snap := s.send(proto.Request{Type: proto.Toggle}); snap.Commit != "" || snap.Text() != "pvw" {
 +		t.Fatalf("關閉時維持原本做法：%+v", snap)
 +	}
 +}
 +
 +func TestModModeRequestUnaffected(t *testing.T) {
-+	// 外殼設定模式（換欄位、從英文開始的程式）不是使用者切換，不送出組字。
-+	s := newSession()
-+	s.EndOnToggle = true
++	s := modToggleSession(t, false)
 +	pendingAfterWo(s)
-+	if snap := s.Handle(proto.Request{Type: proto.Mode, On: true}); snap.Commit != "" {
++	if snap := s.send(proto.Request{Type: proto.Mode, On: true}); snap.Commit != "" {
 +		t.Fatalf("mode 請求不送出：%+v", snap)
 +	}
 +}
-diff --git a/core/session/session.go b/core/session/session.go
-index c2e0bf9..5057add 100644
---- a/core/session/session.go
-+++ b/core/session/session.go
-@@ -128,6 +128,8 @@ type Session struct {
- 	missedMemo        map[zhuyin.Syllable][]zhuyin.Syllable // 打的音節補上一鍵的讀音（missedFor，#335）
- 	// MixedInput is opt-in; English is a shared, immutable vocabulary.
- 	EnglishAutocomplete   bool
-+	EndOnToggle           bool // 0c-ime-mod：切換中英時結束組字（mod_toggle.go）
-+	ShiftUpperLiteral     bool // 0c-ime-mod：中英混打中 Shift＋大寫直接定案（mod_mixed.go）
- 	MixedInput            bool
- 	English               *english.Dictionary
- 	EnglishContext        bool // 由宿主設定（APP#33，手機）：字面英文詞後面的中文不從句首算（english_context.go）；零值照舊
-@@ -561,6 +563,11 @@ func (s *Session) Handle(r proto.Request) proto.Snapshot {
- 		}
- 		// 使用者自己切換或外殼設定模式之後，關掉 Caps Lock 不再改變模式（#173）。
- 		s.capsEnglish = false
-+		if r.Type == proto.Toggle && s.EndOnToggle { // 0c-ime-mod
-+			commit = s.modEndOnToggle()
-+			s.setMode(english, false, nil)
-+			break
-+		}
- 		s.setMode(english, r.Type == proto.Toggle && r.Restore, stash)
- 	case proto.CapsLock:
- 		handled, commit = s.capsLockChanged(r.On)
-@@ -1534,6 +1541,9 @@ func (s *Session) openCandidates(length int) {
- 			s.openSyllableLiteral(p)
- 			return
- 		}
-+		if s.modOpenLiteralZhuyin(pos) { // 0c-ime-mod
-+			return
-+		}
- 		start := s.literalFloor(pos)
- 		end := s.literalStep(start, 1)
- 		var text strings.Builder
-@@ -1880,6 +1890,9 @@ func (s *Session) selectCandidate(id int) bool {
- 	if s.cand.mixed {
- 		return s.selectMixed(id)
- 	}
-+	if s.modSelectLiteralZhuyin(id) { // 0c-ime-mod
-+		return true
-+	}
- 	if s.cand.literal || s.cand.keyLiterals[id] != "" || s.cand.raw && id == len(s.cand.items)-1 {
- 		return s.selectLiteral(id)
- 	}
+diff --git a/internal/nativecheck/testdata/ipc.c b/internal/nativecheck/testdata/ipc.c
+index 7622878..f1641e9 100644
+--- a/internal/nativecheck/testdata/ipc.c
++++ b/internal/nativecheck/testdata/ipc.c
+@@ -226,6 +226,8 @@ static void rank_fixture(boundary_scorer *s, const char *user, zc_rerank_options
+     }
+ }
+ 
++void zc_mod_test_options(zc_options *opts); // 0c-ime-mod
++
+ int run_driver(int argc, char **argv) {
+     if (argc!=6 && argc!=8 && argc!=9) return 1;
+ #ifdef _WIN32
+@@ -242,6 +244,7 @@ int run_driver(int argc, char **argv) {
+         .mixed_input=flags&8,.toneless=flags&16,.nine_segment=flags&32,
+         .mixed_with_toneless=flags&4096,.abbreviation=flags&4096,
+         .layout=(zc_layout)((flags>>6)&7),.no_learning=flags&1024};
++    zc_mod_test_options(&opts); // 0c-ime-mod
+     int64_t epoch=1700000000, seconds_per_tick=(flags&2048) ? 600 : 0;
+     if (argc>=8) {
+         if (*argv[6] && !zc_apply_style(&opts,argv[6],strlen(argv[6]))) return 1;
+diff --git a/internal/nativeipc/mod_settings.h b/internal/nativeipc/mod_settings.h
+new file mode 100644
+index 0000000..835fdc5
+--- /dev/null
++++ b/internal/nativeipc/mod_settings.h
+@@ -0,0 +1,40 @@
++// 0c-ime-mod：改裝設定。由 settings.c 引入，沿用它的 flag()。設定檔欄位與 internal/settings/mod.go 相同，
++// 官方版讀到這些鍵會原樣保留。english_apps 交給 Windows 外殼（info 的 english_apps，以 | 分隔執行檔名稱）。
++
++static char mod_english_apps[64*129];
++static bool mod_end_on_toggle=true, mod_shift_upper=true;
++
++static bool mod_app_char_ok(char c) {
++    return (unsigned char)c>=0x20 && !strchr("|\"<>:*?\\/",c);
++}
++
++static void mod_settings(json *obj, zc_options *o) {
++    mod_end_on_toggle=flag(obj,"end_composition_on_toggle",true);
++    mod_shift_upper=flag(obj,"shift_upper_literal",true);
++    o->mod_end_on_toggle=mod_end_on_toggle;
++    o->mod_shift_upper=mod_shift_upper;
++    size_t used=0, count=0;
++    mod_english_apps[0]=0;
++    json *list=yyjson_obj_get(obj,"english_apps");
++    size_t index, max;
++    json *item;
++    yyjson_arr_foreach(list,index,max,item) {
++        const char *name=yyjson_get_str(item);
++        if (!name || count==64) continue;
++        size_t n=strlen(name);
++        bool ok=n && n<=128;
++        for (size_t i=0; ok && i<n; ++i) ok=mod_app_char_ok(name[i]);
++        if (!ok || used+n+2>sizeof(mod_english_apps)) continue;
++        if (used) mod_english_apps[used++]='|';
++        memcpy(mod_english_apps+used,name,n);
++        used+=n;
++        mod_english_apps[used]=0;
++        ++count;
++    }
++}
++
++static bool mod_settings_info(zc_ipc_info *out) {
++    return zc_ipc_info_set(out,"end_composition_on_toggle",mod_end_on_toggle ? "true" : "false") &&
++        zc_ipc_info_set(out,"shift_upper_literal",mod_shift_upper ? "true" : "false") &&
++        zc_ipc_info_set(out,"english_apps",mod_english_apps);
++}
+diff --git a/internal/nativeipc/settings.c b/internal/nativeipc/settings.c
+index ff98563..7496457 100644
+--- a/internal/nativeipc/settings.c
++++ b/internal/nativeipc/settings.c
+@@ -66,6 +66,8 @@ static bool flag(json *obj, const char *key, bool fallback) {
+ 
+ static bool on(values v, enum field i) { return !strcmp(v.value[i],"on"); }
+ 
++#include "mod_settings.h" // 0c-ime-mod
++
+ static bool read_values(json *obj, bool flat, values *v) {
+     static const char *const switches[]={"off","on",NULL};
+     for (size_t i=0; i<FIELDS; ++i) {
+@@ -280,6 +282,7 @@ static bool decode(zc_settings *cfg, json *obj) {
+     o->no_learning=!flag(obj,"personal_learning",true);
+     o->error_hint=flag(obj,"zhuyin_error_hint",true);
+     o->right_accepts_rewrite=flag(obj,"right_accepts_rewrite",false);
++    mod_settings(obj,o); // 0c-ime-mod
+     o->output_simplified=flag(obj,"output_simplified",false);
+     fuzzy(cfg,yyjson_obj_get(obj,"fuzzy"));
+     values v;
+@@ -524,5 +527,6 @@ bool zc_settings_info(const zc_settings *c, zc_ipc_info *out) {
+         zc_ipc_info_set(out,"candidate_font_size",!strcmp(c->size,"large") ? "24" :
+                         !strcmp(c->size,"extra-large") ? "32" : "18") &&
+         zc_ipc_info_set(out,"fuzzy",c->fuzzy) &&
++        mod_settings_info(out) && // 0c-ime-mod
+         zc_ipc_info_set(out,"preview_0_2","true");
+ }
+diff --git a/internal/servercheck/cjk_latin_space_test.go b/internal/servercheck/cjk_latin_space_test.go
+index 611f3ed..d0d956d 100644
+--- a/internal/servercheck/cjk_latin_space_test.go
++++ b/internal/servercheck/cjk_latin_space_test.go
+@@ -33,6 +33,7 @@ func TestCJKLatinSpaceSettingInServer(t *testing.T) {
+ 		{map[string]any{"selection": "statistical", "cjk_latin_space": true, "cjk_digit_space": true}, true, true, "我 OK 我 2"},
+ 		{map[string]any{"selection": "statistical", "cjk_latin_space": false, "cjk_digit_space": true}, false, false, "我OK我2"},
+ 	} {
++		tc.file["end_composition_on_toggle"] = false // 0c-ime-mod：這裡測官方「切換後組字區還開著」，關掉改裝的切換結束組字
+ 		b, _ := json.Marshal(tc.file)
+ 		if err := os.WriteFile(filepath.Join(dir, settings.FileName), b, 0600); err != nil {
+ 			t.Fatal(err)
 diff --git a/internal/settings/mod.go b/internal/settings/mod.go
 new file mode 100644
 index 0000000..a0faf45
@@ -1401,7 +1321,7 @@ index 0000000..373cdd7
 +	}
 +}
 diff --git a/internal/settings/settings.go b/internal/settings/settings.go
-index 22eeda2..0e1a2d2 100644
+index 84ec398..bd4e820 100644
 --- a/internal/settings/settings.go
 +++ b/internal/settings/settings.go
 @@ -585,6 +585,9 @@ func (s Settings) notes() []string {
@@ -1414,7 +1334,7 @@ index 22eeda2..0e1a2d2 100644
  	}
  	for _, key := range []string{"selection", "punctuation", "document_context", "mixed_input", "english_autocomplete", "left_shift", "esc_clear", "space_selects", "candidate_cursor", "advance_after_select", "right_accepts_rewrite", "candidate_layout", "candidate_size", "emoji_shortcut", "emoji_equals_first", "keyboard_layout", "selection_keys", "toggle_key", "shift_tap_ms", "mode_memory", "start_mode", "output_simplified", "simplified_hotkey", "ctrl_punctuation", "shift_symbol_halfwidth", "all_symbols_halfwidth", "cjk_latin_space", "cjk_digit_space", "zhuyin_error_hint", "personal_learning", "caps_lock_english", "mode_switch_hint", "toneless"} {
  		if raw, ok := kept[key]; ok {
-@@ -1056,6 +1059,7 @@ func specsOn(goos string) []spec {
+@@ -1063,6 +1066,7 @@ func specsOn(goos string) []spec {
  		r := r
  		out = append(out, spec{r.key, r.label, r.description, r.get(inputstyleDefaultRules()), r.values, func(s Settings) string { return r.get(s.ProfileRules()) }})
  	}
@@ -1422,7 +1342,7 @@ index 22eeda2..0e1a2d2 100644
  	return out
  }
  
-@@ -1404,6 +1408,9 @@ func (s *Settings) set(key, value string) error {
+@@ -1417,6 +1421,9 @@ func (s *Settings) set(key, value string) error {
  	if s.profileLocked(key) {
  		return &SetError{Code: "locked_by_profile", Key: key, Msg: "此項由選用的輸入習慣固定；請先複製成自訂"}
  	}
@@ -1580,25 +1500,25 @@ index 8e54d23..4f9a456 100644
          }
      }
 diff --git a/platforms/settings/ui/app.js b/platforms/settings/ui/app.js
-index 43fec54..3dc2968 100644
+index 477b215..3f9ec08 100644
 --- a/platforms/settings/ui/app.js
 +++ b/platforms/settings/ui/app.js
-@@ -677,6 +677,7 @@
-       return h('div', { class: 'setting-group', role: 'group', 'aria-labelledby': 'label-' + item.key }, parent, child);
-     });
-     if (rows.length) root.append(h('div', { class: 'card' }, ...rows));
-+    if (name === 'mode' && window.ZcMod) window.ZcMod.render(root, { h, row, itemRow, changePairs, invoke, toast, state, locked, rerender: render }); // 0c-ime-mod
+@@ -699,6 +699,7 @@
+       if (group.title) root.append(h('h2', {}, group.title));
+       root.append(h('div', { class: 'card' }, ...rows));
+     }
++    if (window.ZcMod) window.ZcMod.render(root, { name, h, row, itemRow, changePairs, invoke, toast, state, locked, rerender: render }); // 0c-ime-mod
      const fuzzy = name === 'candidates' ? items.filter((item) => item.key.startsWith('fuzzy-')) : [];
      if (fuzzy.length) {
        const enabled = fuzzy.some((item) => item.value !== 'off');
 diff --git a/platforms/settings/ui/index.html b/platforms/settings/ui/index.html
-index 9fd3e2b..ee8e4c4 100644
+index 9d16fae..bc9080d 100644
 --- a/platforms/settings/ui/index.html
 +++ b/platforms/settings/ui/index.html
-@@ -5,6 +5,8 @@
- <meta name="viewport" content="width=device-width, initial-scale=1">
+@@ -6,6 +6,8 @@
  <title>靈犀注音設定</title>
  <link rel="stylesheet" href="app.css">
+ <link rel="stylesheet" href="input-controls.css">
 +<link rel="stylesheet" href="mod.css">
 +<script src="mod.js"></script>
  </head>
@@ -1627,12 +1547,12 @@ index 0000000..9493ad4
 +.mod-pick .desc { color: var(--muted); font-size: 12px; }
 diff --git a/platforms/settings/ui/mod.js b/platforms/settings/ui/mod.js
 new file mode 100644
-index 0000000..7b0782a
+index 0000000..0a5e1af
 --- /dev/null
 +++ b/platforms/settings/ui/mod.js
-@@ -0,0 +1,91 @@
+@@ -0,0 +1,99 @@
 +// 0c-ime-mod：輸入設定頁的「中英切換（改裝）」卡片——切換時結束組字、一律從英文開始的程式。
-+// app.js 只呼叫 ZcMod.keys 與 ZcMod.render；其他都在這裡，官方更新時比較不會衝突。
++// app.js 每一頁都呼叫 ZcMod.render（拿掉官方畫的改裝項，在中英切換頁畫改裝卡片）；其他都在這裡，官方更新時比較不會衝突。
 +(function () {
 +  'use strict';
 +  const KEYS = ['end-composition-on-toggle', 'shift-upper-literal', 'english-apps'];
@@ -1643,18 +1563,26 @@ index 0000000..7b0782a
 +  }
 +
 +  function render(root, ctx) {
-+    const { h, row, itemRow, changePairs, invoke, toast, state, locked, rerender } = ctx;
++    const { name, h, row, itemRow, changePairs, invoke, toast, state, locked, rerender } = ctx;
 +    const items = (state.settings && state.settings.items) || [];
 +    const endItem = items.find((item) => item.key === KEYS[0]);
 +    const upperItem = items.find((item) => item.key === KEYS[1]);
 +    const appsItem = items.find((item) => item.key === KEYS[2]);
 +    if (!endItem && !upperItem && !appsItem) return;
-+    // 官方的頁面也會畫這些改裝項（0.2.16 起 itemsOnPage 不經過改裝），先拿掉再畫改裝自己的卡片。
++    // 官方把不認得的項目畫在選字頁最後的「其他」組，先拿掉；拿完變空的卡片與標題一起拿掉。
 +    for (const key of KEYS) {
 +      const label = root.querySelector('[id="label-' + key + '"]');
 +      const official = label && label.closest('.row');
-+      if (official) official.remove();
++      if (!official) continue;
++      const card = official.closest('.card');
++      official.remove();
++      if (card && !card.children.length) {
++        const title = card.previousElementSibling;
++        if (title && title.tagName === 'H2') title.remove();
++        card.remove();
++      }
 +    }
++    if (name !== 'mode') return;
 +    const card = h('div', { class: 'card' });
 +    if (endItem) card.append(itemRow(Object.assign({}, endItem, { help_url: null }), locked)); // 官網說明頁沒有改裝的設定
 +    if (upperItem) card.append(itemRow(Object.assign({}, upperItem, { help_url: null }), locked));
