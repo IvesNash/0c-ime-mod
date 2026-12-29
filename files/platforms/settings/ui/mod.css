@@ -1,0 +1,15 @@
+/* 0c-ime-mod：「中英切換（改裝）」卡片 */
+.mod-apps .label { font-weight: 600; }
+.mod-apps > div > .desc { color: var(--muted); font-size: 13px; }
+.mod-apps { padding: 13px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.mod-app-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; }
+.mod-app-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); }
+.mod-app-list li:last-child { border-bottom: 0; }
+.mod-app-list .mod-empty { color: var(--muted); font-size: 13px; padding: 10px 14px; }
+.mod-exe { font-family: Consolas, ui-monospace, monospace; overflow-wrap: anywhere; }
+.mod-add { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.mod-input { flex: 1 1 220px; min-width: 0; font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); }
+.mod-picker { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); max-height: 280px; overflow-y: auto; }
+.mod-pick { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 0; border: 0; border-radius: 6px; padding: 6px 10px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.mod-pick:hover { background: var(--accent-soft); }
+.mod-pick .desc { color: var(--muted); font-size: 12px; }

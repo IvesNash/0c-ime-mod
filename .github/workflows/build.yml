@@ -1,6 +1,7 @@
 name: 編譯改裝版
 
-# 每 4 小時檢查官方 0c-biggo/0c-ime 的最新版本（已有對應 Release 就略過）；還沒有對應的改裝版就套用 patches/ 編譯，發布成 Release。
+# 每 4 小時檢查官方 0c-biggo/0c-ime 的最新版本（已有對應 Release 就略過）；還沒有對應的改裝版就套用改裝（apply.py）、測試、編譯，發布成 Release。
+# 推送改裝的修改時一律跑完測試與編譯；這個版本已經發布過就不再發布（要重新發布請把 MOD_VERSION 加 1）。
 on:
   schedule:
     - cron: "17 */4 * * *" # 每 4 小時（GitHub 排程常延遲數小時，多跑幾次讓官方新版當天就有改裝版）
@@ -12,7 +13,7 @@ on:
         default: false
   push:
     branches: [main]
-    paths: ["patches/**", "MOD_VERSION", "docs/**", "install-mod.ps1", ".github/workflows/build.yml"]
+    paths: ["hooks.toml", "files/**", "apply.py", "MOD_VERSION", "docs/**", "install-mod.ps1", ".github/workflows/build.yml"]
 
 # 預設唯讀；需要寫入的工作各自開權限。第三方 Action 鎖定 commit，不跟著標籤變動。
 permissions:
@@ -75,10 +76,10 @@ jobs:
 
   prepare:
     needs: plan
-    if: needs.plan.outputs.skip != 'true'
+    if: needs.plan.outputs.skip != 'true' || github.event_name == 'push'
     permissions:
       contents: read
-      issues: write # patch 套不上時開 Issue
+      issues: write # 改裝接不上時開 Issue
     runs-on: ubuntu-24.04
     env:
       TAG: ${{ needs.plan.outputs.tag }}
@@ -89,21 +90,26 @@ jobs:
       - name: 取得官方原始碼並套用改裝
         id: apply
         run: |
+          set -o pipefail
           git clone --quiet --branch "$TAG" "$UPSTREAM" src
+          python3 mod/apply.py src | tee apply.log
           cd src
-          git -c user.name=mod -c user.email=mod@localhost am --3way ../mod/patches/*.patch
-          if git grep -n -E '^(<<<<<<<|>>>>>>>) ' -- . ':!*.md'; then echo "::error::patch 裡留有衝突標記"; exit 1; fi
-      # patch 套不上（官方改到同一段程式）：開一個 Issue，GitHub 會寄信通知；同一版只開一次。
-      - name: 通知需要更新 patch
+          git add -A
+          git -c user.name=mod -c user.email=mod@localhost commit --quiet -m "0c-ime-mod"
+          # 編譯的工作直接套這一份，編譯的就是這裡測試過的。
+          git format-patch -1 --stdout --no-signature > ../0c-ime-mod.patch
+      # 有掛鉤接不上（官方改掉了要插入的那一行）：開一個 Issue，GitHub 會寄信通知；同一版只開一次。
+      - name: 通知需要更新改裝
         if: failure() && steps.apply.conclusion == 'failure'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          title="官方 $TAG 改到改裝的程式碼，需要更新 patch"
+          # 沒有列出接不上的地方，就是別的問題（例如下載失敗），不開 Issue。
+          misses=$(grep '^- ' apply.log) || exit 0
+          title="官方 $TAG 改到改裝的程式碼，需要更新改裝"
           if ! gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$title in:title" --json number --jq '.[0].number' | grep -q .; then
-            files=$(cd src && git diff --name-only --diff-filter=U | sed 's/^/- /')
-            printf '官方發布了 %s，但 patches/ 套不上去，改裝版停在上一版（照常能用）。\n\n衝突的檔案：\n%s\n\n把這個 Issue 交給 Claude 更新 patch 即可。\n\n工作流程：%s/%s/actions/runs/%s\n' \
-              "$TAG" "$files" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > issue.md
+            printf '官方發布了 %s，但改裝有幾處接不上，改裝版停在上一版（照常能用）。\n\n接不上的地方：\n%s\n\n把這個 Issue 交給 Claude 更新 hooks.toml 即可。\n\n工作流程：%s/%s/actions/runs/%s\n' \
+              "$TAG" "$misses" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > issue.md
             gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file issue.md
           fi
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
@@ -128,6 +134,12 @@ jobs:
             body=$( (grep -E -B2 -A8 '^(--- FAIL|FAIL|panic:)|_test\.go:[0-9]+:|error:' test.log | head -120; echo '---- 最後 40 行 ----'; tail -n 40 test.log) | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\r//g;s/\n/%0A/g')
             echo "::error title=測試::$body"
           fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mod-patch
+          path: 0c-ime-mod.patch
+          if-no-files-found: error
+          retention-days: 3
       - name: 下載字典
         working-directory: src
         run: python3 scripts/fetch_assets.py --release "$TAG" --no-models
@@ -153,12 +165,15 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           path: mod
-      - name: 取得官方原始碼並套用改裝
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: mod-patch
+      - name: 取得官方原始碼並套用測試過的改裝
         run: |
           git config --global core.autocrlf false
           git clone --quiet --branch "$TAG" "$UPSTREAM" src
           cd src
-          git -c user.name=mod -c user.email=mod@localhost am --3way ../mod/patches/*.patch
+          git -c user.name=mod -c user.email=mod@localhost am ../0c-ime-mod.patch
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: assets
@@ -209,6 +224,7 @@ jobs:
             echo "::error title=$f::$body"
           done
       - name: 發布
+        if: needs.plan.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

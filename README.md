@@ -29,7 +29,10 @@ irm https://raw.githubusercontent.com/IvesNash/0c-ime-mod/main/install-mod.ps1 |
 
 ## 運作方式
 
-- `patches/`：對官方原始碼的修改。
-- `.github/workflows/build.yml`：每 4 小時檢查官方最新版，套用 patch、編譯、發布 Release。
-- `MOD_VERSION`：改了 patch 就加 1，會重新發布。
-- patch 套不上（官方改到同一段程式）時，Actions 會失敗並寄信通知；舊的改裝版照常能用。
+- `files/`：改裝自己的檔案，整個照放。
+- `hooks.toml`：插進官方檔案的程式碼。每一處只認一行官方程式，不比對前後文，官方搬動函式或改到旁邊的程式時仍然接得上。
+- `apply.py`：把改裝套到官方原始碼（`python3 apply.py <官方原始碼資料夾>`，需要 Python 3.11 以上）。任何一處找不到、或找到不只一處，就列出是哪幾處並停下來，一個檔案都不寫。
+- `.github/workflows/build.yml`：每 4 小時檢查官方最新版，套用改裝、跑測試、編譯，都通過才發布 Release。
+- `MOD_VERSION`：改了改裝內容就加 1，會重新發布。
+- 有地方接不上、或測試沒過時，Actions 會失敗並寄信通知；舊的改裝版照常能用。
+- `patches/`：mod.24 以前的做法，留著備查，已經不使用。

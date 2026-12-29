@@ -1,0 +1,365 @@
+# 插進官方檔案的程式碼，由 apply.py 套用。每一處只認一行官方程式，不比對前後文。
+#
+# name     這一處在做什麼（接不上時會寫在通知裡）
+# file     官方的檔案
+# in       選填：那一行所在的函式，寫定義的開頭（含縮排）
+# before   放在這一行前面。寫行首即可（含縮排），在範圍內必須剛好一行
+# after    放在這一行後面，規則同上
+# replace  取代這一行，必須整行相同（官方改了這行就停下來，不會蓋掉官方的修改）
+# at       'end' 表示檔案結尾
+# add      要放進去的程式碼
+
+[[hook]]
+name = '命令列列出改裝設定'
+file = 'cmd/0c-update/main.go'
+in = 'func listSettings('
+before = '	for _, p := range fuzzy.Pairs() {'
+add = '''
+	// 0c-ime-mod
+	fmt.Fprintf(w, "%s=%s（切換中英時結束組字）\n%s=%s（Shift＋大寫不併入混打）\n%s=%s（一律從英文開始的程式，以 | 分隔）\n",
+		settings.ModEndOnToggleItem, onOff(s.EndOnToggle()),
+		settings.ModShiftUpperLiteralItem, onOff(s.ShiftUpperLiteral()),
+		settings.ModEnglishAppsItem, s.EnglishAppsJoined())
+'''
+
+[[hook]]
+name = '混打補救：前置宣告'
+file = 'core/native/mixed.c'
+before = 'typedef enum { UNKNOWN, TOKEN, KEYS } token_kind;'
+add = '''
+// 0c-ime-mod：實作在檔尾引入的 mod_mixed.h。
+static bool mod_boundary(mixed_context ctx, const char *raw, char tone, size_t *split, zc_syllable *out);
+static bool mod_tone_candidate(mixed_context ctx, const char *raw, size_t *split, zc_syllable *out);
+
+'''
+
+[[hook]]
+name = '混打補救：按 ↓ 直接選中文'
+file = 'core/native/mixed.c'
+in = 'bool mixed_tone_candidate('
+before = '    return false;'
+add = '''
+    if (mod_tone_candidate(ctx,raw,split,out)) return true; // 0c-ime-mod
+'''
+
+[[hook]]
+name = '混打補救：英文後接注音切開'
+file = 'core/native/mixed.c'
+in = 'mixed_tone_result mixed_tone('
+after = '    if (boundary(ctx,raw,tone,split,out)) return MIXED_RESOLVED;'
+add = '''
+    if (mod_boundary(ctx,raw,tone,split,out)) return MIXED_RESOLVED; // 0c-ime-mod
+'''
+
+[[hook]]
+name = '混打補救：實作'
+file = 'core/native/mixed.c'
+at = 'end'
+add = '''
+
+#include "mod_mixed.h" // 0c-ime-mod
+'''
+
+[[hook]]
+name = '組字：宣告'
+file = 'core/native/session.c'
+after = '#include "zhconv.h"'
+add = '''
+#include "mod_session.h" // 0c-ime-mod
+'''
+
+[[hook]]
+name = '↓ 選單多列幾個同音字'
+file = 'core/native/session.c'
+in = 'static bool mixed_menu('
+before = '            s->tone_count=s->options-1;'
+add = '''
+            mod_more_tone_chars(s); // 0c-ime-mod
+'''
+
+[[hook]]
+name = '↓ 選單：英文裡的注音'
+file = 'core/native/session.c'
+in = 'static bool open_menu('
+before = '    if (*s->cells[pos].literal) return symbol_menu(s,pos,false);'
+add = '''
+    if (*s->cells[pos].literal && mod_literal_zhuyin(s,pos)) return open_menu(s,length); // 0c-ime-mod
+'''
+
+[[hook]]
+name = 'Shift＋大寫不併入混打'
+file = 'core/native/session.c'
+in = 'static void type_mixed('
+before = '''    if (*s->latin=='.') restore_retyped_token(s,k);'''
+add = '''
+    if (mod_shift_upper(s,k)) return; // 0c-ime-mod
+'''
+
+[[hook]]
+name = '混打：英文詞後接注音'
+file = 'core/native/session.c'
+in = 'static void type_mixed('
+before = '        if (resolved) {'
+add = '''
+        if (!resolved && n && !literal_word && mod_two_words_key(s,k)) return; // 0c-ime-mod
+'''
+
+[[hook]]
+name = '混打：切開後的處理'
+file = 'core/native/session.c'
+in = 'static void type_mixed('
+after = '        if (resolved) {'
+add = '''
+            if (mod_resolved(s,split,y,raw,retyped,k)) return; // 0c-ime-mod
+'''
+
+[[hook]]
+name = '切換中英時結束組字'
+file = 'core/native/session.c'
+in = 'bool zc_handle('
+before = '        mode(s,r.action == ZC_TOGGLE'
+add = '''
+        if (r.action==ZC_TOGGLE && s->opt.mod_end_on_toggle && !commit(s,true)) return false; // 0c-ime-mod：切換中英時結束組字
+'''
+
+[[hook]]
+name = '組字：實作'
+file = 'core/native/session.c'
+at = 'end'
+add = '''
+
+#define ZC_MOD_SESSION_IMPL
+#include "mod_session.h" // 0c-ime-mod
+'''
+
+[[hook]]
+name = '引擎選項'
+file = 'core/native/session.h'
+before = '    const zc_english *dictionary;'
+add = '''
+    bool mod_end_on_toggle, mod_shift_upper; // 0c-ime-mod：切換中英時結束組字、Shift＋大寫不併入混打
+'''
+
+[[hook]]
+name = '測試：options 案例關掉改裝'
+file = 'internal/nativecheck/ipc_host_test.go'
+in = 'func TestIPCHostSettings('
+before = '	for _, id := range []string{"0c", "microsoft",'
+add = '''
+	// 0c-ime-mod：options 開了中英混打，逐鍵快照照官方行為比對，關掉改裝的 Shift＋大寫與切換結束組字。
+	cases["options"] = append(cases["options"][:len(cases["options"])-1], `,"shift_upper_literal":false,"end_composition_on_toggle":false}`...)
+'''
+
+[[hook]]
+name = '測試：回報的改裝設定'
+file = 'internal/nativecheck/ipc_host_test.go'
+in = 'func TestIPCHostSettings('
+after = '			maps.Copy(info, profile.Info)'
+add = '''
+			modOn := fmt.Sprint(name != "options") // 0c-ime-mod：options 案例關掉改裝設定，其他案例是改裝的預設值
+			info["end_composition_on_toggle"], info["shift_upper_literal"], info["english_apps"] = modOn, modOn, ""
+'''
+
+[[hook]]
+name = '測試驅動程式：宣告'
+file = 'internal/nativecheck/testdata/ipc.c'
+before = 'int run_driver(int argc, char **argv) {'
+add = '''
+void zc_mod_test_options(zc_options *opts); // 0c-ime-mod
+
+'''
+
+[[hook]]
+name = '測試驅動程式：改裝選項'
+file = 'internal/nativecheck/testdata/ipc.c'
+in = 'int run_driver('
+before = '    int64_t epoch='
+add = '''
+    zc_mod_test_options(&opts); // 0c-ime-mod
+'''
+
+[[hook]]
+name = '讀設定：引入'
+file = 'internal/nativeipc/settings.c'
+before = 'static bool read_values('
+add = '''
+#include "mod_settings.h" // 0c-ime-mod
+
+'''
+
+[[hook]]
+name = '讀設定：改裝設定'
+file = 'internal/nativeipc/settings.c'
+in = 'static bool decode('
+before = '    o->output_simplified=flag(obj,"output_simplified",false);'
+add = '''
+    mod_settings(obj,o); // 0c-ime-mod
+'''
+
+[[hook]]
+name = '回報設定：改裝設定'
+file = 'internal/nativeipc/settings.c'
+in = 'bool zc_settings_info('
+after = '        zc_ipc_info_set(out,"fuzzy",c->fuzzy) &&'
+add = '''
+        mod_settings_info(out) && // 0c-ime-mod
+'''
+
+[[hook]]
+name = '測試：中英空格案例關掉切換結束組字'
+file = 'internal/servercheck/cjk_latin_space_test.go'
+in = 'func TestCJKLatinSpaceSettingInServer('
+before = '		b, _ := json.Marshal(tc.file)'
+add = '''
+		tc.file["end_composition_on_toggle"] = false // 0c-ime-mod：這裡測官方「切換後組字區還開著」，關掉改裝的切換結束組字
+'''
+
+[[hook]]
+name = '改裝設定不算「不認得」'
+file = 'internal/settings/settings.go'
+in = 'func (s Settings) notes('
+after = '		_ = json.Unmarshal([]byte(s.extra), &kept)'
+add = '''
+		delete(kept, modEndOnToggleKey) // 0c-ime-mod：改裝的設定存在保留欄位，不是「不認得」
+		delete(kept, modShiftUpperLiteralKey)
+		delete(kept, modEnglishAppsKey)
+'''
+
+[[hook]]
+name = '設定頁：列出開著的程式'
+file = 'internal/settings/settings.go'
+in = 'func (s Settings) valueLabels('
+before = '	switch key {'
+add = '''
+	if key == ModEnglishAppsItem { // 0c-ime-mod：開著的程式，給設定頁挑選
+		return modOpenApps()
+	}
+'''
+
+[[hook]]
+name = '設定項目清單'
+file = 'internal/settings/settings.go'
+in = 'func specsOn('
+before = '	return out'
+add = '''
+	out = append(out, modSpecs()...) // 0c-ime-mod
+'''
+
+[[hook]]
+name = '修改設定'
+file = 'internal/settings/settings.go'
+in = 'func (s *Settings) set('
+before = '	sp, ok := lookup(key)'
+add = '''
+	if handled, err := s.modSet(key, value); handled { // 0c-ime-mod
+		return err
+	}
+'''
+
+[[hook]]
+name = '測試：設定項目數量'
+file = 'internal/settings/settings_test.go'
+in = 'func TestItemsListEveryKeyWithCurrentValue('
+before = '	if len(items) != want'
+add = '''
+	want += len(modSpecs()) // 0c-ime-mod
+'''
+
+[[hook]]
+name = '設定程式：程式清單的格式'
+file = 'platforms/settings/src/updater.rs'
+before = '/// 前端送來的設定修改：'
+add = '''
+/// 0c-ime-mod：「一律從英文開始的程式」的值是以 | 分隔的執行檔名稱，含大寫、空白與點，另外放行。
+/// 不能以 - 開頭（會被當成旗標），不含控制字元與路徑、萬用字元。
+fn mod_list_value(key: &str, value: &str) -> bool {
+    key == "english-apps"
+        && value.len() <= 4000
+        && !value.starts_with('-')
+        && value.chars().all(|c| !c.is_control() && !"\"<>:*?\\/".contains(c))
+}
+
+'''
+
+[[hook]]
+name = '設定程式：放行程式清單'
+file = 'platforms/settings/src/updater.rs'
+in = 'pub fn validate_pairs('
+replace = '        if !valid_key(key) || !valid_value(value) {'
+add = '''
+        if !valid_key(key) || !(valid_value(value) || mod_list_value(key, value)) {
+'''
+
+[[hook]]
+name = '設定頁：改裝區塊'
+file = 'platforms/settings/ui/app.js'
+in = '  function settingsPage('
+before = '''    const fuzzy = name === 'candidates''''
+add = '''
+    if (window.ZcMod) window.ZcMod.render(root, { name, h, row, itemRow, changePairs, invoke, toast, state, locked, rerender: render }); // 0c-ime-mod
+'''
+
+[[hook]]
+name = '設定頁：載入改裝檔案'
+file = 'platforms/settings/ui/index.html'
+before = '</head>'
+add = '''
+<link rel="stylesheet" href="mod.css">
+<script src="mod.js"></script>
+'''
+
+[[hook]]
+name = '輸入法：模組'
+file = 'platforms/windows/tsf/src/lib.rs'
+before = 'mod session;'
+add = '''
+mod modapps; // 0c-ime-mod
+'''
+
+[[hook]]
+name = '輸入法：狀態'
+file = 'platforms/windows/tsf/src/session.rs'
+in = 'pub struct Session {'
+after = '    caps_english: bool,'
+add = '''
+    /// 0c-ime-mod：這個程式在「一律從英文開始的程式」清單裡（modapps.rs）。
+    english_app: bool,
+'''
+
+[[hook]]
+name = '輸入法：初始狀態'
+file = 'platforms/windows/tsf/src/session.rs'
+in = '    pub fn with_client('
+after = '            caps_english: false,'
+add = '''
+            english_app: false,
+'''
+
+[[hook]]
+name = '輸入法：重新讀取模式時從英文開始'
+file = 'platforms/windows/tsf/src/session.rs'
+in = '    pub fn learn_mode('
+before = '        before != self.english || simplified'
+add = '''
+        // 0c-ime-mod：清單裡的程式從英文開始（全部共用時照共用的模式）。
+        self.english_app = crate::modapps::listed(&reply["info"]);
+        if self.english_app && !self.shared {
+            self.english = true;
+            self.caps_english = false;
+        }
+'''
+
+[[hook]]
+name = '輸入法：開啟時從英文開始'
+file = 'platforms/windows/tsf/src/session.rs'
+in = '    fn ensure_open('
+before = '        let start_english = reply["info"]["start_mode"]'
+add = '''
+        // 0c-ime-mod：清單裡的程式從英文開始。還不知道這個程式的模式時當成已知的英文，
+        // 下面的 restore_requests 就會請引擎把新 session 切到英文。
+        self.english_app = crate::modapps::listed(&reply["info"]);
+        if self.english_app && !self.shared && !self.mode_known {
+            self.english = true;
+            self.mode_known = true;
+        }
+'''
