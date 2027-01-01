@@ -6,6 +6,10 @@
 //  4. 英文後面緊接數字／標點鍵組成的注音，後面接中文且兩音節在詞庫成詞時切回中文
 //     （AE54yji4 → AE製作、AE54103 → AE製版、AE5␣fu06 → AE之前）；單獨打時照官方維持型號。
 //  5. 待定的大寫英數＋單一非字母注音鍵＋聲調（AE54）按 ↓ 列出該讀音的中文字。
+//
+// 以上都依標準（大千）排列的數字鍵設計，只在標準排列作用；倚天 41 鍵的混打（官方 #158）照官方判斷。
+
+static bool mod_layout(mixed_context ctx) { return ctx.layout==ZC_STANDARD; }
 
 static bool mod_custom_english(mixed_context ctx, const char *s) {
     return ctx.english.personal && ctx.english.personal->custom &&
@@ -45,6 +49,7 @@ static bool mod_pair(mixed_context ctx, zc_syllable a, zc_syllable b, bool prefi
 
 // 官方 boundary 找不到切點後的改裝切點。
 static bool mod_boundary(mixed_context ctx, const char *raw, char tone, size_t *split, zc_syllable *out) {
+    if (!mod_layout(ctx)) return false;
     size_t n=strlen(raw);
     zc_syllable y;
     // 「我的詞彙」裡的英文詞比照已知英文詞切開後面的注音。
@@ -53,7 +58,7 @@ static bool mod_boundary(mixed_context ctx, const char *raw, char tone, size_t *
         memcpy(prefix,raw,at);
         prefix[at]=0;
         const char *rest=raw+at;
-        if (!mod_custom_english(ctx,prefix) || !ordered(rest)) continue;
+        if (!mod_custom_english(ctx,prefix) || !ordered(ctx.layout,rest)) continue;
         if (tone==' ' && !strpbrk(rest,"abcdefghijklmnopqrstuvwxyz0123456789")) continue;
         if (!reading(ctx,rest,tone,&y) || !mod_tone_ok(tone,y)) continue;
         if (tone==' ') {
@@ -69,7 +74,7 @@ static bool mod_boundary(mixed_context ctx, const char *raw, char tone, size_t *
     if (tone==' ' && n>=3 && upper(raw[0]) && raw[1]>='a' && raw[1]<='z') {
         bool plain=true;
         for (const char *p=raw+1; *p; ++p) if (upper(*p) || (unsigned char)*p>0x7f) plain=false;
-        if (plain && ordered(raw+1) && !word(ctx,raw) && reading(ctx,raw+1,tone,&y) && score(ctx,y)>=1e-4) {
+        if (plain && ordered(ctx.layout,raw+1) && !word(ctx,raw) && reading(ctx,raw+1,tone,&y) && score(ctx,y)>=1e-4) {
             *split=1;
             *out=y;
             return true;
@@ -81,7 +86,7 @@ static bool mod_boundary(mixed_context ctx, const char *raw, char tone, size_t *
         for (size_t i=0; i<n; ++i) if (upper(raw[i])) up=i+1;
         bool caps=up>=2 && n-up==2;
         for (size_t i=0; caps && i<up; ++i) caps=upper(raw[i]);
-        if (caps && raw[up]>='a' && raw[up]<='z' && !ordered(raw+up) &&
+        if (caps && raw[up]>='a' && raw[up]<='z' && !ordered(ctx.layout,raw+up) &&
             reading(ctx,raw+up,tone,&y) && mod_tone_ok(tone,y) && common(ctx,y,1e-4)) {
             *split=up;
             *out=y;
@@ -92,9 +97,9 @@ static bool mod_boundary(mixed_context ctx, const char *raw, char tone, size_t *
 }
 
 // prefix（含結尾聲調鍵，例如 AE54）尾端的數字／標點注音能和 next 在詞庫組成詞（製作）時，
-// 拆成英文前段 prefix[:cut]（AE）＋ prev（ㄓˋ，按鍵 prefix[cut:]）。
+// 拆成英文前段 prefix[:cut]（AE）＋ prev（ㄓˋ，按鍵 prefix[cut:]）。網址、郵件帳號裡的數字照官方 #249 保留原文。
 bool mod_prefix_word(mixed_context ctx, const char *prefix, size_t n, zc_syllable next, size_t *cut, zc_syllable *prev) {
-    if (n<3 || n>64 || !strchr("3467",prefix[n-1])) return false;
+    if (!mod_layout(ctx) || ctx.domain_before || n<3 || n>64 || !strchr("3467",prefix[n-1])) return false;
     char word_[65];
     memcpy(word_,prefix,n);
     word_[n]=0;
@@ -105,7 +110,7 @@ bool mod_prefix_word(mixed_context ctx, const char *prefix, size_t n, zc_syllabl
         char body[65];
         memcpy(body,prefix+c,n-1-c);
         body[n-1-c]=0;
-        if (letters(body) || !ordered(body)) continue;
+        if (letters(body) || !ordered(ctx.layout,body)) continue;
         bool known=false;
         for (size_t i=c+1; i<=n && !known; ++i) {
             char head[65];
@@ -134,7 +139,7 @@ bool mod_two_words(mixed_context ctx, const char *raw, char tone, size_t *at, zc
         const char *rest=raw+i;
         if (tone==' ' && n-i<2) continue;
         zc_syllable y;
-        if (!ordered(rest) || !reading(ctx,rest,tone,&y) || !mod_tone_ok(tone,y) || !common(ctx,y,1.5e-6)) continue;
+        if (!ordered(ctx.layout,rest) || !reading(ctx,rest,tone,&y) || !mod_tone_ok(tone,y) || !common(ctx,y,1.5e-6)) continue;
         if (mod_prefix_word(ctx,raw,i,y,cut,prev)) {
             *at=i;
             *done=y;
@@ -147,7 +152,7 @@ bool mod_two_words(mixed_context ctx, const char *raw, char tone, size_t *at, zc
 // 英文前段後接單一數字鍵＋空白（AE5␣）已送出，緊接著的中文與它的一聲讀音在詞庫成兩字詞時改回中文音節。
 bool mod_digit_space(mixed_context ctx, const char *lead, char d, zc_syllable next, zc_syllable *prev) {
     size_t n=strlen(lead);
-    if (!mod_word_lead(lead,n) || n>62) return false;
+    if (!mod_layout(ctx) || !mod_word_lead(lead,n) || n>62) return false;
     char tok[65];
     memcpy(tok,lead,n);
     tok[n]=d;
@@ -164,7 +169,7 @@ bool mod_digit_space(mixed_context ctx, const char *lead, char d, zc_syllable ne
 // 待定按鍵是「大寫英數＋單一非字母注音鍵＋聲調」（AE54）時，↓ 列出該讀音的中文字；小寫開頭（kevin87）不觸發。
 static bool mod_tone_candidate(mixed_context ctx, const char *raw, size_t *split, zc_syllable *out) {
     size_t n=strlen(raw);
-    if (n<3 || n>64 || !strchr("3467",raw[n-1])) return false;
+    if (!mod_layout(ctx) || n<3 || n>64 || !strchr("3467",raw[n-1])) return false;
     char tone=raw[n-1];
     size_t at=n-2;
     if (!upper(raw[at-1]) || letter(raw[at])) return false;
@@ -180,11 +185,11 @@ static bool mod_tone_candidate(mixed_context ctx, const char *raw, size_t *split
 // 已送進組字區的字面按鍵（AE54的 的 54、AE5␣打 的 5␣）若是一個注音音節，回傳讀音；需有單字。
 bool mod_literal_reading(mixed_context ctx, const char *keys, zc_syllable *out) {
     size_t n=strlen(keys);
-    if (n<2 || n>4 || !strchr(" 6347",keys[n-1])) return false;
+    if (!mod_layout(ctx) || n<2 || n>4 || !strchr(" 6347",keys[n-1])) return false;
     char tone=keys[n-1], body[4];
     memcpy(body,keys,n-1);
     body[n-1]=0;
-    if (letters(body) || !ordered(body)) return false;
+    if (letters(body) || !ordered(ctx.layout,body)) return false;
     if (tone==' ' && !strpbrk(body,"0123456789")) return false;
     if (!reading(ctx,body,tone,out) || !mod_tone_ok(tone,*out)) return false;
     matches it=zc_matches(ctx.d,out,1);

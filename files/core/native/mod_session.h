@@ -62,6 +62,18 @@ static bool mod_two_words_key(zc_session *s, char k) {
     return true;
 }
 
+// 游標前 at 格為止的字面文字是不是還在網址、郵件帳號裡（官方 #249）。
+static bool mod_domain_at(zc_session *s, size_t at) {
+    size_t cursor=s->cursor;
+    char first=*s->latin;
+    s->cursor=at;
+    *s->latin=0;
+    bool domain=domain_before(s);
+    s->cursor=cursor;
+    *s->latin=first;
+    return domain;
+}
+
 // 英文前段後接單一數字鍵＋空白（AE5␣）剛送進組字區，接著打出的中文與它的一聲讀音成兩字詞時
 // （AE5␣fu06 → AE之前、AE0␣5j;␣ → AE安裝）把那兩格換回中文音節。
 static void mod_revise_digit_space(zc_session *s, zc_syllable next) {
@@ -71,6 +83,7 @@ static void mod_revise_digit_space(zc_session *s, zc_syllable next) {
     if (strcmp(sp->literal," ") || sp->explicit_pick || !sp->tracked) return;
     if (dg->literal[1] || dg->literal[0]<'0' || dg->literal[0]>'9' || dg->explicit_pick) return;
     if (le->literal[1] || !mod_alnum(le->literal[0]) || (le->literal[0]>='0' && le->literal[0]<='9')) return;
+    if (mod_domain_at(s,at-1)) return;
     size_t start=at-3;
     while (start && at-2-start<64 && !s->cells[start-1].literal[1] && mod_alnum(s->cells[start-1].literal[0])) --start;
     char lead[65];
@@ -116,7 +129,7 @@ static bool mod_literal_zhuyin(zc_session *s, size_t pos) {
     if (!s->opt.mixed_input || s->english || pos>=s->n) return false;
     const char *here=s->cells[pos].literal;
     if (!*here || here[1]) return false;
-    mixed_context ctx={.d=s->d,.english=english_view(s),.left=s->trial,.n=0};
+    mixed_context ctx={.d=s->d,.layout=s->opt.layout,.english=english_view(s),.left=s->trial,.n=0};
     for (size_t len=3; len>=2; --len) {
         for (size_t start=pos+1>len ? pos+1-len : 1; start<=pos; ++start) {
             size_t end=start+len;

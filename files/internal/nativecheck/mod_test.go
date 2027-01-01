@@ -261,6 +261,51 @@ func TestModVocabEnglishSplitsDigitZhuyin(t *testing.T) {
 	}
 }
 
+// 網址、郵件帳號裡的數字照官方 #249 保留原文，改裝的補救不切；離開網址後照常補救。
+func TestModDomainKeepsDigits(t *testing.T) {
+	for _, upper := range []string{"", "upper"} {
+		for _, tc := range []struct{ keys, want string }{
+			{"hello://AE54yji4", "hello://AE54yji4"},
+			{"hello://AE54103", "hello://AE54103"},
+			{"hello@AE54yji4", "hello@AE54yji4"},
+			{"hello@AE5 fu06", "hello@AE5 前"},
+			{"hello@AE.com AE54yji4", "hello@AE.com AE製作"},
+		} {
+			s := modDigitSession(t)
+			if upper != "" {
+				t.Setenv("ZC_MOD_TEST", upper)
+				s = mixedDataBox(t, modData(t, modDigitWords, "hello", "html", "mac"), ipcMixedInput, false, "")
+			}
+			if got := modCommit(t, s, tc.keys); got != tc.want {
+				t.Errorf("upper=%q %q：%q，要 %q", upper, tc.keys, got, tc.want)
+			}
+		}
+	}
+}
+
+// 倚天 41 鍵的混打（官方 #158）照官方判斷：改裝的補救依標準排列設計，不拿標準排列的鍵位去讀倚天的按鍵。
+func TestModEtenFollowsOfficial(t *testing.T) {
+	eten := func() *sessionBox {
+		t.Setenv("ZC_MOD_TEST", "")
+		return mixedDataBox(t, modData(t, modDigitWords, "hello"), ipcMixedInput|ipcEtenLayout, false, "")
+	}
+	for _, tc := range []struct{ keys, want string }{
+		{"AE54", "AE54"}, {"AE54 ", "AE54 "}, {"hellone3", "hello你"}, {"AEne3", "AE你"},
+	} {
+		if got := modCommit(t, eten(), tc.keys); got != tc.want {
+			t.Errorf("倚天 %q：%q，要 %q", tc.keys, got, tc.want)
+		}
+	}
+	s := eten()
+	s.typeKeys("AE54 ")
+	s.send(proto.Request{Type: proto.Cursor, To: 2})
+	for _, text := range itemTexts(s.key(proto.KeyDown)) {
+		if text == "至" || text == "製" {
+			t.Errorf("倚天的 54 不是 ㄓˋ，↓ 不應列 %q", text)
+		}
+	}
+}
+
 // 全大寫後快打反序兩鍵組成常用字（HTMLk27 → HTML的、MACkx7 → MAC了）；小寫維持照字面。
 func TestModCapsSwappedKeys(t *testing.T) {
 	for _, tc := range []struct{ keys, want string }{
