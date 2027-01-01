@@ -127,13 +127,41 @@ jobs:
           set -o pipefail
           # Go 的設定與更新器，以及 C 引擎的完整對照測試（含改裝的 internal/nativecheck/mod_test.go）。
           { go test ./internal/settings/ ./cmd/0c-update/ && make test-native; } 2>&1 | tee ../test.log
+      # 只列沒通過的測試與編譯錯誤。一則錯誤摘要最多約 4096 位元組，太長就分成幾則。
       - name: 整理測試錯誤訊息
         if: failure()
         run: |
-          if [ -f test.log ]; then
-            body=$( (grep -E -B2 -A8 '^(--- FAIL|FAIL|panic:)|_test\.go:[0-9]+:|error:' test.log | head -120; echo '---- 最後 40 行 ----'; tail -n 40 test.log) | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\r//g;s/\n/%0A/g')
-            echo "::error title=測試::$body"
-          fi
+          python3 - <<'EOF'
+          import pathlib
+          log = pathlib.Path("test.log")
+          lines = log.read_text(encoding="utf-8", errors="replace").splitlines() if log.exists() else []
+          out, block, failed = [], [], False
+          for line in lines:
+              if line.startswith("=== RUN") and "/" not in line:
+                  block, failed = [], False
+              elif line.startswith("--- FAIL"):
+                  out += [x for x in block if not x.startswith("===")] + [line]
+                  block, failed = [], True
+              elif line.startswith(("--- PASS", "--- SKIP")):
+                  block, failed = [], False
+              elif "error:" in line or line.startswith(("panic:", "FAIL\t")):
+                  out.append(line)
+              elif failed and line.startswith("    ") and "--- PASS" not in line:
+                  out.append(line)
+              else:
+                  block.append(line)
+          parts, size = [[]], 0
+          for line in out or lines[-40:]:
+              line = line.encode()[:1500].decode(errors="ignore")
+              if size + len(line.encode()) > 3000:
+                  parts.append([])
+                  size = 0
+              parts[-1].append(line)
+              size += len(line.encode()) + 3
+          for i, part in enumerate(parts[:8], 1):
+              body = "\n".join(part).replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+              print(f"::error title=測試 {i}/{len(parts)}::{body}")
+          EOF
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: mod-patch

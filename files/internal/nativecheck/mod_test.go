@@ -364,6 +364,21 @@ func TestModShiftUpperLiteral(t *testing.T) {
 	}
 }
 
+// 開著 Shift＋大寫時，磁碟機路徑照官方保留半形；大寫詞後面的 \ 照舊是頓號。
+func TestModDrivePath(t *testing.T) {
+	for _, tc := range []struct{ keys, want string }{
+		{`C:\Users`, `C:\Users`},
+		{`D:\`, `D:\`},
+		{`ji3C:\Users`, `我C:\Users`},
+		{`OK\AE`, `OK、AE`},
+		{`OK:`, `OK：`},
+	} {
+		if got := modCommit(t, modUpperSession(t, true), tc.keys); got != tc.want {
+			t.Errorf("%q：%q，要 %q", tc.keys, got, tc.want)
+		}
+	}
+}
+
 func modToggleSession(t *testing.T, mixed bool) *sessionBox {
 	t.Helper()
 	t.Setenv("ZC_MOD_TEST", "toggle")

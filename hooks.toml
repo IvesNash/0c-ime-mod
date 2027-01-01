@@ -92,7 +92,17 @@ file = 'core/native/session.c'
 in = 'static void type_mixed('
 before = '''    if (*s->latin=='.') restore_retyped_token(s,k);'''
 add = '''
-    if (mod_shift_upper(s,k)) return; // 0c-ime-mod
+    mod_drive_path(s,k); // 0c-ime-mod
+    if (mod_shift_upper(s,k)) return;
+'''
+
+[[hook]]
+name = '磁碟機路徑（C:\）：反斜線打半形時'
+file = 'core/native/session.c'
+in = 'static int width_key('
+before = '    size_t n=strlen(s->latin);'
+add = '''
+    mod_drive_path(s,key); // 0c-ime-mod
 '''
 
 [[hook]]

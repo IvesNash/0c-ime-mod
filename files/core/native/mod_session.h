@@ -10,6 +10,7 @@ bool mod_digit_space(mixed_context ctx, const char *lead, char d, zc_syllable ne
 bool mod_literal_reading(mixed_context ctx, const char *keys, zc_syllable *out);
 
 static bool mod_shift_upper(zc_session *s, char k);
+static void mod_drive_path(zc_session *s, char k);
 static bool mod_two_words_key(zc_session *s, char k);
 static bool mod_resolved(zc_session *s, size_t split, zc_syllable y, bool raw, bool retyped, char k);
 static bool mod_literal_zhuyin(zc_session *s, size_t pos);
@@ -35,6 +36,20 @@ static bool mod_shift_upper(zc_session *s, char k) {
     }
     insert_ascii(s,&k,1,0,false);
     return true;
+}
+
+// 磁碟機路徑（C:\Users）：大寫字母已經直接定案，後面的冒號會被當成標點、反斜線變成頓號。
+// 按反斜線時若前面正好是單一大寫字母加冒號，把冒號收回待定按鍵，反斜線就照官方接在後面。AE、PS 照舊打得出頓號。
+static void mod_drive_path(zc_session *s, char k) {
+    size_t at=s->cursor;
+    if (k!='\\' || !s->opt.mixed_input || !s->opt.mod_shift_upper || s->english || *s->latin || at<2) return;
+    const cell *colon=&s->cells[at-1];
+    const char *drive=s->cells[at-2].literal;
+    if (colon->explicit_pick || (strcmp(colon->literal,":") && strcmp(colon->literal,"："))) return;
+    if (*drive<'A' || *drive>'Z' || drive[1]) return;
+    if (at>2 && !s->cells[at-3].literal[1] && mod_alnum(s->cells[at-3].literal[0])) return;
+    zc_erase_cell(s,at-1);
+    strcpy(s->latin,":");
 }
 
 static void mod_keys(cell *c, const char *keys, size_t n, char tone) {
